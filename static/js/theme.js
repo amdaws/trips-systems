@@ -48,6 +48,13 @@
     if (chosen() === "auto") apply("auto");
   });
 
+  // Inside the Hub there is no button here: the Hub's menu sets light or dark for every app, putting it on
+  // <html data-theme> itself, and says so with a "hubtheme" event. Repaint the browser bar and let the map recolour.
+  document.addEventListener("hubtheme", function () {
+    paintBrowserBar();
+    document.dispatchEvent(new CustomEvent("themechange", { detail: { dark: isDark() } }));
+  });
+
   if (!button) return;
   function label() { button.setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); }
   label();

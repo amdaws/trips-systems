@@ -122,6 +122,21 @@ class HubTests(TestCase):
         self.assertNotContains(self.client.get(url), "hub-kit.js")
         self.assertContains(self.client.get(reverse("manage:dashboard"), headers=hub(1)), "hub-kit.js")
 
+    def test_in_the_hub_light_dark_and_who_is_signed_in_are_the_hub_menus(self):
+        # Aaron, 22 Nov 2026: one menu for every app. The Hub's kit sets <html data-theme>; the planner's own switch,
+        # its remembered choice and its "signed in as" badge make way. The Planner link is there for every Hub person.
+        for who in (hub(1, role="admin"), hub(2)):
+            page = self.client.get(reverse("manage:dashboard"), headers=who).content.decode()
+            self.assertIn('data-theme-attr="data-theme"', page)
+            self.assertNotIn('id="theme-toggle"', page)
+            self.assertNotIn('localStorage.getItem("theme")', page)
+            self.assertNotIn('class="avatar"', page)
+            self.assertIn(f'href="{reverse("manage:dashboard")}"', page)
+        # A visitor who is not signed in to the Hub keeps the planner's own switch.
+        public = self.client.get(reverse("journeys:trip", args=[self.ann_trip.slug])).content.decode()
+        self.assertIn('id="theme-toggle"', public)
+        self.assertIn('localStorage.getItem("theme")', public)
+
     # ---------- bringing a planner database into the Hub ----------
 
     def test_claim_trips_gives_trips_without_an_owner_to_one_person(self):
@@ -144,3 +159,6 @@ class StandaloneTests(TestCase):
         self.client.force_login(staff)
         self.assertEqual(self.client.get(reverse("manage:trip", args=[trip.pk])).status_code, 200)
         self.assertNotContains(self.client.get(reverse("journeys:trip", args=[trip.slug])), "hub-kit.js")
+        page = self.client.get(reverse("manage:dashboard")).content.decode()
+        self.assertIn('id="theme-toggle"', page, "on its own server the planner keeps its light/dark switch")
+        self.assertIn('class="avatar"', page)

@@ -9,9 +9,14 @@
 (function () {
   "use strict";
 
-  var PLACES_URL = "/manage/api/places/";
-  var SEARCH_URL = "/manage/api/places/search/";
-  var CREATE_URL = "/manage/api/places/create/";
+  // The planner's base address, from where this script was loaded: "" on its own server, "/apps/planner" inside the Hub.
+  var BASE = (function () {
+    var src = document.currentScript && document.currentScript.src, path = src ? new URL(src).pathname : "", at = path.indexOf("/static/");
+    return at > 0 ? path.slice(0, at) : "";
+  })();
+  var PLACES_URL = BASE + "/manage/api/places/";
+  var SEARCH_URL = BASE + "/manage/api/places/search/";
+  var CREATE_URL = BASE + "/manage/api/places/create/";
   var NUMBER_RE = /^\s*([A-Z]{2}|[A-Z]\d|\d[A-Z]|[GDCZTKYSL])\s?\d{1,5}\s*$/i;
 
   function csrf() {

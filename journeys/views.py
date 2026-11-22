@@ -23,9 +23,9 @@ def _resolve(slug=None, token=None):
     return get_object_or_404(Trip, slug=slug, visibility=Trip.Visibility.PUBLIC)
 
 
-def _full(request, token):
-    """Whether this viewer sees the private items too: the secret link, or the owner signed in."""
-    return bool(token) or request.user.is_staff
+def _full(request, token, trip):
+    """Whether this viewer sees the private items too: the secret link, or this trip's owner signed in."""
+    return bool(token) or trip.is_planned_by(request.user)
 
 
 def _urls(trip, token):
@@ -59,7 +59,7 @@ def _with_guides(request, trip, token, stops):
         guide = found.get(stop["place"].pk) if stop["place"] else None
         stop["guide"] = guide
         stop["guide_url"] = (reverse("journeys:shared_stop", args=[token, stop["place"].pk]) if token else
-                             reverse("journeys:stop", args=[trip.slug, stop["place"].pk])) if guides.viewable(guide, request.user.is_staff) else ""
+                             reverse("journeys:stop", args=[trip.slug, stop["place"].pk])) if guides.viewable(guide, trip.is_planned_by(request.user)) else ""
     return stops
 
 
@@ -79,7 +79,8 @@ def _page(request, trip, token, full, template, tab, stops=None, **extra):
 
 
 def trip_detail(request, slug=None, token=None):
-    trip, full = _resolve(slug, token), _full(request, token)
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
     stops = presenters.stops(trip)
     rows, journeys = presenters.itinerary(trip, full=full, stop_list=stops)
     if full:  # Booked or To book on flights and trains, never for visitors
@@ -94,7 +95,8 @@ def trip_detail(request, slug=None, token=None):
 
 
 def trip_stays(request, slug=None, token=None):
-    trip, full = _resolve(slug, token), _full(request, token)
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
     stops = _with_guides(request, trip, token, presenters.stops(trip))
     guide_urls = {stop["place"].pk: stop["guide_url"] for stop in stops if stop["place"] and stop["guide_url"]}
     cards = presenters.stay_cards(trip, full)
@@ -104,7 +106,8 @@ def trip_stays(request, slug=None, token=None):
 
 
 def trip_activities(request, slug=None, token=None):
-    trip, full = _resolve(slug, token), _full(request, token)
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
     return _page(request, trip, token, full, "journeys/activities.html", "activities", days=presenters.activity_days(trip, full))
 
 
@@ -112,7 +115,8 @@ def trip_stop(request, place_pk, slug=None, token=None):
     """A stop's guide (guides.py): every viewer sees a published one, the owner a draft too. It names
     the city and the days there, never the hotel; activities are the public ones unless the viewer has
     the secret link or is the owner."""
-    trip, full = _resolve(slug, token), _full(request, token)
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
     stops = _with_guides(request, trip, token, presenters.stops(trip))
     index = next((i for i, stop in enumerate(stops) if stop["place"] and stop["place"].pk == place_pk and stop["guide_url"]), None)
     if index is None:
@@ -132,8 +136,9 @@ def trip_stop(request, place_pk, slug=None, token=None):
 
 
 def trip_map(request, slug=None, token=None):
-    full = _full(request, token)
-    response = JsonResponse(presenters.map_data(_resolve(slug, token), full=full))
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
+    response = JsonResponse(presenters.map_data(trip, full=full))
     if not full:
         patch_cache_control(response, max_age=300)
     return _respond(response, token, full)
@@ -142,7 +147,8 @@ def trip_map(request, slug=None, token=None):
 def trip_live(request, slug=None, token=None):
     """Where this trip's flights are while they're in the air (live_flights.py), for the map. Visitors
     see the public flights too, but not on trips that hide their dates."""
-    trip, full = _resolve(slug, token), _full(request, token)
+    trip = _resolve(slug, token)
+    full = _full(request, token, trip)
     if not journey_views._allowed(request, "live"):
         response = JsonResponse({"error": "Too many requests; try again in a minute.", "poll": 60}, status=429)
     elif trip.hide_dates and not full:

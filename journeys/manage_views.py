@@ -17,7 +17,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -44,14 +44,33 @@ from .forms import (
 from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, ChecklistItem, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise
 from .search import MODE_KINDS, find_places, match_airport, match_station, parse_leg, place_json
 
-staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url="manage:login")
+def _may_plan(user):
+    """Who may use the private pages: in the Hub, anyone it signed in (the Hub already checked they were given the planner);
+    on the planner's own server, its staff, as before."""
+    if settings.HUB_MODE:
+        return user.is_authenticated and user.is_active
+    return user.is_active and user.is_staff
+
+
+# Kept under its old name: every private page uses it.
+staff_required = user_passes_test(_may_plan, login_url="manage:login")
 
 
 # ---------- helpers ----------
 
 
-def _trip(pk):
-    return get_object_or_404(Trip, pk=pk)
+def _trip(request, pk):
+    """One of this person's trips (Trip.objects.owned_by); anyone else's is "not found"."""
+    return get_object_or_404(Trip.objects.owned_by(request.user), pk=pk)
+
+
+def _imports(user):
+    """This person's bookings inbox: imports that are theirs or attached to one of their trips (and, on the planner's own
+    server, imports from before owners existed that have no trip yet)."""
+    rule = Q(owner=user) | Q(trip__in=Trip.objects.owned_by(user))
+    if not settings.HUB_MODE:
+        rule |= Q(owner__isnull=True, trip__isnull=True)
+    return BookingImport.objects.filter(rule)
 
 
 def _context(trip, tab, **extra):
@@ -172,7 +191,7 @@ def _report_refresh(request, filled, missing, error, note=""):
 @require_POST
 def refresh_details(request, pk, kind, plan_pk):
     """Refresh details, in a planned stay, transport or activity's edit area: read its link again and fill its gaps."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     if kind not in CONFIRM_KINDS:
         raise Http404
     model, trip_field, page = CONFIRM_KINDS[kind]
@@ -207,8 +226,8 @@ def _parse_day(day_date):
 @staff_required
 def dashboard(request):
     today = timezone.localdate()
-    trips = Trip.objects.annotate(n_legs=Count("legs", distinct=True)).order_by("-start_date")
-    inbox_count = BookingImport.objects.filter(status=BookingImport.Status.NEW).count()
+    trips = Trip.objects.owned_by(request.user).annotate(n_legs=Count("legs", distinct=True)).order_by("-start_date")
+    inbox_count = _imports(request.user).filter(status=BookingImport.Status.NEW).count()
     return render(request, "manage/dashboard.html", {"trips": trips, "today": today, "inbox_count": inbox_count})
 
 
@@ -221,6 +240,7 @@ def trip_create(request):
         with transaction.atomic():
             trip = form.save(commit=False)
             trip.slug = form.cleaned_data["slug"] or _unique_slug(trip.title)
+            trip.owner = request.user
             trip.save()
             formset.instance = trip
             formset.save()
@@ -232,7 +252,7 @@ def trip_create(request):
 
 @staff_required
 def trip_settings(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     form = TripForm(request.POST or None, instance=trip)
     formset = TravellerFormSet(request.POST or None, instance=trip, prefix="travellers")
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -250,7 +270,7 @@ def trip_settings(request, pk):
 @staff_required
 @require_POST
 def trip_new_link(request, pk, which):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     if which == "share":
         trip.share_token = secrets.token_urlsafe(18)
         messages.success(request, "Made a new secret link. The old one no longer works.")
@@ -265,7 +285,7 @@ def trip_new_link(request, pk, which):
 
 @staff_required
 def trip_delete(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     if request.method == "POST":
         title = trip.title
         trip.delete()
@@ -276,7 +296,7 @@ def trip_delete(request, pk):
 
 @staff_required
 def trip_overview(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     today = timezone.localdate()
     context = _context(
         trip, "overview",
@@ -292,7 +312,7 @@ def trip_overview(request, pk):
 
 @staff_required
 def trip_map(request, pk):
-    return JsonResponse(presenters.map_data(_trip(pk), private=True))
+    return JsonResponse(presenters.map_data(_trip(request, pk), private=True))
 
 
 # ---------- days and itinerary items ----------
@@ -300,7 +320,7 @@ def trip_map(request, pk):
 
 @staff_required
 def day_edit(request, pk, day_date):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     day = get_object_or_404(Day, trip=trip, date=_parse_day(day_date))
     form = DayForm(request.POST or None, instance=day)
     if request.method == "POST" and form.is_valid():
@@ -315,7 +335,7 @@ def day_edit(request, pk, day_date):
 
 @staff_required
 def item_form(request, pk, item_pk=None):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(Item, pk=item_pk, day__trip=trip) if item_pk else None
     initial = {}  # a new activity starts as Planned, so its cost is an estimate
     if not item and request.GET.get("date"):
@@ -337,7 +357,7 @@ def item_form(request, pk, item_pk=None):
 
 @staff_required
 def item_delete(request, pk, item_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(Item, pk=item_pk, day__trip=trip)
     back = reverse("manage:day", args=[trip.pk, item.day.date.isoformat()])
     if request.method == "POST":
@@ -350,7 +370,7 @@ def item_delete(request, pk, item_pk):
 @staff_required
 def activities(request, pk):
     """Every sight and activity in the trip, by day, with how to get there from that night's hotel."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     items = metro.for_activities(trip, Item.objects.filter(day__trip=trip).select_related("day", "place").prefetch_related("budget_items")
                                  .order_by("day__date", "order", "start_time", "id"))
     night_names = nights.night_names(trip)  # each night's city, from the stays
@@ -374,7 +394,7 @@ def activities(request, pk):
 def activities_bulk(request, pk):
     """Act on the activities ticked on the Activities page: make them public or private, move them
     to another day, or delete them (after a page listing exactly what will go)."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     back = reverse("manage:activities", args=[trip.pk])
     ids = [value for value in request.POST.getlist("items") if value.isdigit()]
     items = Item.objects.filter(day__trip=trip, pk__in=ids).select_related("day")
@@ -421,7 +441,7 @@ def activities_bulk(request, pk):
 @require_POST
 def item_toggle(request, pk, item_pk):
     """Make an activity public or private."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(Item, pk=item_pk, day__trip=trip)
     changes.record_updates(Item.objects.filter(pk=item.pk), is_public=not item.is_public)
     return redirect(_next_url(request, reverse("manage:activities", args=[trip.pk])))
@@ -524,7 +544,7 @@ def _link_request(request):
 @require_POST
 def api_activity_extract(request, pk):
     """A sight's details (name, map position, price, hours, contact) from a link or pasted page text."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     url, text, data = _link_request(request)
     if not (url or text.strip() or data["capture"]):
         return JsonResponse({"error": "Paste a link or the page text first."}, status=400)
@@ -543,7 +563,7 @@ def api_activity_extract(request, pk):
 @require_POST
 def api_leg_extract(request, pk):
     """A bus, coach, shuttle or car trip's route and details from a booking link (or pasted page text)."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     url, text, data = _link_request(request)
     if not (url or text.strip() or data["capture"]):
         return JsonResponse({"error": "Paste a link or the page text first."}, status=400)
@@ -566,7 +586,7 @@ _find_place = link_details.find_place  # the booking imports place pick-ups and 
 def legs(request, pk):
     """Transport: every leg, or with ?show=to-book or ?show=booked only those (to_book.py), under a
     count of what's booked and what's still to book."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     legs = to_book.mark(presenters.legs_for(trip), trip)
     counts = to_book.summary(legs)
     show = request.GET.get("show") if request.GET.get("show") in to_book.SHOW else "all"
@@ -578,7 +598,7 @@ def legs(request, pk):
 
 @staff_required
 def leg_form(request, pk, leg_pk=None):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip) if leg_pk else None
     before = leg.route_key() if leg else None
     before_dates = (leg.depart_date, leg.arrive_date) if leg else ()
@@ -621,7 +641,7 @@ def leg_form(request, pk, leg_pk=None):
 @require_POST
 def leg_toggle(request, pk, leg_pk):
     """Make a transport leg public or private."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip)
     changes.record_updates(Leg.objects.filter(pk=leg.pk), is_public=not leg.is_public)
     return redirect(_next_url(request, reverse("manage:legs", args=[trip.pk])))
@@ -629,7 +649,7 @@ def leg_toggle(request, pk, leg_pk):
 
 @staff_required
 def leg_delete(request, pk, leg_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip)
     back = reverse("manage:legs", args=[trip.pk])
     if request.method == "POST":
@@ -643,7 +663,7 @@ def leg_delete(request, pk, leg_pk):
 @staff_required
 @require_POST
 def leg_retrace(request, pk, leg_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip)
     routing.refresh_path(leg, allow_network=False)
     if leg.path_status == Leg.PathStatus.PENDING:
@@ -656,7 +676,7 @@ def leg_retrace(request, pk, leg_pk):
 
 @staff_required
 def stays(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stays = presenters.stay_extras(trip, metro.for_stays(trip, trip.stays.select_related("city", "location").prefetch_related("budget_items")), full=True)
     for stay in stays:
         stay.missing = booking_costs.missing_details(stay)
@@ -665,7 +685,7 @@ def stays(request, pk):
 
 @staff_required
 def stay_form(request, pk, stay_pk=None):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip) if stay_pk else None
     form = StayForm(request.POST or None, instance=stay, initial={} if stay else {"check_in_date": trip.start_date, "check_out_date": trip.start_date + timedelta(days=1)})
     if request.method == "POST" and form.is_valid():
@@ -686,7 +706,7 @@ def stay_form(request, pk, stay_pk=None):
 @require_POST
 def stay_toggle(request, pk, stay_pk):
     """Make a stay public or private."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip)
     changes.record_updates(Stay.objects.filter(pk=stay.pk), is_public=not stay.is_public)
     return redirect(_next_url(request, reverse("manage:stays", args=[trip.pk])))
@@ -694,7 +714,7 @@ def stay_toggle(request, pk, stay_pk):
 
 @staff_required
 def stay_delete(request, pk, stay_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip)
     back = reverse("manage:stays", args=[trip.pk])
     if request.method == "POST":
@@ -709,7 +729,7 @@ def stay_delete(request, pk, stay_pk):
 def stays_bulk(request, pk):
     """Act on the stays ticked on the Stays page: make them public or private, or delete them
     (after a page listing exactly what will go)."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     back = reverse("manage:stays", args=[trip.pk])
     ids = [value for value in request.POST.getlist("stays") if value.isdigit()]
     stays = trip.stays.filter(pk__in=ids).select_related("city").order_by("check_in_date", "id")
@@ -742,7 +762,7 @@ def stays_bulk(request, pk):
 @require_POST
 def budget_bulk(request, pk):
     """Set who paid for the budget lines ticked on the Budget page (or clear it)."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     back = reverse("manage:budget", args=[trip.pk])
     ids = [value for value in request.POST.getlist("lines") if value.isdigit()]
     lines = trip.budget_items.filter(pk__in=ids)
@@ -766,7 +786,7 @@ def budget_bulk(request, pk):
 
 @staff_required
 def budget(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     latest = ExchangeRate.objects.order_by("-date").first()
     rates = ExchangeRate.objects.filter(date=latest.date) if latest else []
     return render(request, "manage/budget.html", _context(trip, "budget", totals=_budget_totals(trip), rates=rates, rates_date=latest.date if latest else None))
@@ -774,7 +794,7 @@ def budget(request, pk):
 
 @staff_required
 def budget_form(request, pk, item_pk=None):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(BudgetItem, pk=item_pk, trip=trip) if item_pk else None
     form = BudgetItemForm(request.POST or None, instance=item, trip=trip)
     if request.method == "POST" and form.is_valid():
@@ -789,7 +809,7 @@ def budget_form(request, pk, item_pk=None):
 
 @staff_required
 def budget_delete(request, pk, item_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(BudgetItem, pk=item_pk, trip=trip)
     back = reverse("manage:budget", args=[trip.pk])
     if request.method == "POST":
@@ -815,7 +835,7 @@ def refresh_rates(request, pk):
 
 @staff_required
 def checklist(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     form = ChecklistItemForm(request.POST or None, trip=trip)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
@@ -829,7 +849,7 @@ def checklist(request, pk):
 
 @staff_required
 def checklist_edit(request, pk, item_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(ChecklistItem, pk=item_pk, trip=trip)
     form = ChecklistItemForm(request.POST or None, instance=item, trip=trip)
     if request.method == "POST" and form.is_valid():
@@ -843,7 +863,7 @@ def checklist_edit(request, pk, item_pk):
 @staff_required
 @require_POST
 def checklist_toggle(request, pk, item_pk):
-    item = get_object_or_404(ChecklistItem, pk=item_pk, trip_id=pk)
+    item = get_object_or_404(ChecklistItem, pk=item_pk, trip=_trip(request, pk))
     item.done = not item.done
     item.done_at = timezone.now() if item.done else None
     item.save(update_fields=["done", "done_at"])
@@ -852,7 +872,7 @@ def checklist_toggle(request, pk, item_pk):
 
 @staff_required
 def checklist_delete(request, pk, item_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     item = get_object_or_404(ChecklistItem, pk=item_pk, trip=trip)
     back = reverse("manage:checklist", args=[trip.pk])
     if request.method == "POST":
@@ -865,7 +885,7 @@ def checklist_delete(request, pk, item_pk):
 @staff_required
 @require_POST
 def checklist_ticket_reminders(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     created = 0
     for leg in trip.legs.filter(mode=Leg.Mode.TRAIN).exclude(reminders__days_before__isnull=False).select_related("origin", "destination"):
         ChecklistItem.objects.create(
@@ -882,7 +902,7 @@ def checklist_ticket_reminders(request, pk):
 
 @staff_required
 def documents(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     form = DocumentForm(request.POST or None, request.FILES or None, trip=trip)
     if request.method == "POST" and form.is_valid():
         doc = form.save(commit=False)
@@ -896,7 +916,7 @@ def documents(request, pk):
 
 @staff_required
 def document_download(request, pk, doc_pk):
-    doc = get_object_or_404(Document, pk=doc_pk, trip_id=pk)
+    doc = get_object_or_404(Document, pk=doc_pk, trip=_trip(request, pk))
     try:
         handle = doc.file.open("rb")
     except FileNotFoundError:
@@ -910,7 +930,7 @@ def document_download(request, pk, doc_pk):
 
 @staff_required
 def document_delete(request, pk, doc_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     doc = get_object_or_404(Document, pk=doc_pk, trip=trip)
     back = reverse("manage:documents", args=[trip.pk])
     if request.method == "POST":
@@ -985,7 +1005,7 @@ def confirm_booking(request, pk, kind, plan_pk):
     """"Add confirmation" on a booked stay, transport or activity: read its confirmation (a link, pasted
     text or a file), show what was found next to what's there now, then fill in the details chosen and
     put what it cost on the budget (which keeps it booked)."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     if kind not in CONFIRM_KINDS:
         raise Http404
     model, trip_field, page = CONFIRM_KINDS[kind]
@@ -1046,7 +1066,7 @@ def confirm_booking(request, pk, kind, plan_pk):
                 form.add_error("link", f"{exc} Booking sites usually need you signed in: paste the confirmation or upload it instead.")
             source = BookingImport.Source.LINK
         if text.strip() and not form.errors:
-            record = BookingImport.objects.create(trip=trip, source=source, subject=(subject or link or "")[:300], link=(link or "")[:500],
+            record = BookingImport.objects.create(trip=trip, owner=request.user, source=source, subject=(subject or link or "")[:300], link=(link or "")[:500],
                                                   text=booking_import.redact(booking_import.clean_text(text))[:200_000])
             _keep_upload(record, upload)
             return redirect(f"{reverse('manage:confirm_booking', args=[trip.pk, kind, plan.pk])}?import={record.pk}")
@@ -1077,7 +1097,7 @@ def capture(request):
     trips = [{"id": trip.pk, "title": trip.title, "start": trip.start_date.isoformat(), "end": trip.end_date.isoformat(),
               "days": [{"id": day.pk, "date": day.date.isoformat(), "label": f"{day.date:%a %-d %b} · Day {day.number}"}
                        for day in trip.days.all()]}
-             for trip in Trip.objects.prefetch_related("days")]
+             for trip in Trip.objects.owned_by(request.user).prefetch_related("days")]
     urls = {"activity": reverse("manage:api_activity_extract", args=[0]), "stay": reverse("manage:api_stay_extract", args=[0]),
             "leg": reverse("manage:api_leg_extract", args=[0]), "activity_form": reverse("manage:item_create", args=[0]),
             "stay_form": reverse("manage:stay_create", args=[0]), "leg_form": reverse("manage:leg_create", args=[0])}
@@ -1090,6 +1110,7 @@ def imports(request):
     """The bookings inbox: forwarded emails waiting for review, and a form to paste or upload a confirmation."""
     initial = {"trip": request.GET.get("trip")} if request.GET.get("trip", "").isdigit() else {}
     form = BookingImportForm(request.POST or None, request.FILES or None, initial=initial)
+    form.fields["trip"].queryset = Trip.objects.owned_by(request.user)   # only this person's trips can be chosen
     if request.method == "POST" and form.is_valid():
         upload = form.cleaned_data.get("file")
         if upload:
@@ -1102,13 +1123,13 @@ def imports(request):
         if not text.strip():
             messages.error(request, "Couldn't read any text from that file.")
             return redirect("manage:imports")
-        trip = form.cleaned_data.get("trip") or booking_import.guess_trip(booking_import.parse(text), Trip.objects.all())
-        record = BookingImport.objects.create(trip=trip, source=source, subject=subject[:300], sender=sender[:200],
+        trip = form.cleaned_data.get("trip") or booking_import.guess_trip(booking_import.parse(text), Trip.objects.owned_by(request.user))
+        record = BookingImport.objects.create(trip=trip, owner=request.user, source=source, subject=subject[:300], sender=sender[:200],
                                               text=booking_import.redact(booking_import.clean_text(text))[:200_000])
         _keep_upload(record, upload)
         return redirect("manage:import_review", record.pk)
-    waiting = BookingImport.objects.filter(status=BookingImport.Status.NEW).select_related("trip")
-    done = BookingImport.objects.exclude(status=BookingImport.Status.NEW).select_related("trip", "stay", "leg", "item")[:20]
+    waiting = _imports(request.user).filter(status=BookingImport.Status.NEW).select_related("trip")
+    done = _imports(request.user).exclude(status=BookingImport.Status.NEW).select_related("trip", "stay", "leg", "item")[:20]
     inbound = request.build_absolute_uri(reverse("inbound_email", args=[settings.INBOUND_EMAIL_TOKEN])) if settings.INBOUND_EMAIL_TOKEN else None
     return render(request, "manage/imports.html", {"form": form, "waiting": waiting, "done": done, "inbound_url": inbound,
                                                    "allowed_senders": settings.INBOUND_ALLOWED_SENDERS})
@@ -1116,15 +1137,15 @@ def imports(request):
 
 @staff_required
 def import_review(request, import_pk):
-    record = get_object_or_404(BookingImport, pk=import_pk)
-    trips = Trip.objects.all()
+    record = get_object_or_404(_imports(request.user), pk=import_pk)
+    trips = Trip.objects.owned_by(request.user)
     trip = record.trip
     if request.method == "POST" and request.POST.get("trip", "").isdigit():
-        trip = get_object_or_404(Trip, pk=request.POST["trip"])
+        trip = get_object_or_404(trips, pk=request.POST["trip"])
     found = booking_import.parse(record.text, trip, record.subject)
     kind = found.get("kind", "stay")
     stay = booking_import.match_stay(trip, found) if trip and kind == "stay" else None
-    legs = list(Leg.objects.filter(pk__in=found["legs"]).select_related("origin", "destination"))
+    legs = list(Leg.objects.filter(pk__in=found["legs"], trip__in=trips).select_related("origin", "destination"))
     if kind != "stay":
         return _import_review_other(request, record, trips, trip, found, kind)
 
@@ -1244,7 +1265,7 @@ def api_place_create(request):
 @require_POST
 def api_stay_extract(request, pk):
     """Stay details from a hotel or booking page link, or from page text pasted in."""
-    _trip(pk)
+    _trip(request, pk)
     url, text, data = _link_request(request)
     if not (url or text.strip() or data["capture"]):
         return JsonResponse({"error": "Paste a link or the page text first."}, status=400)
@@ -1264,7 +1285,7 @@ def api_parse_leg(request):
         data = json.loads(request.body)
     except ValueError:
         data = {}
-    trip = Trip.objects.filter(pk=data.get("trip")).first() if str(data.get("trip", "")).isdigit() else None
+    trip = Trip.objects.owned_by(request.user).filter(pk=data.get("trip")).first() if str(data.get("trip", "")).isdigit() else None
     try:
         depart = date.fromisoformat(data.get("date") or "")
     except (TypeError, ValueError):
@@ -1279,7 +1300,7 @@ def api_parse_leg(request):
 def taxi_cards(request, pk):
     """Each stay's and activity's name and address as written locally, big enough to show a driver.
     Private: hotels' names and addresses never reach visitors."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stays = list(trip.stays.select_related("city").order_by("check_in_date", "id"))
     items = list(Item.objects.filter(day__trip=trip).select_related("day").order_by("day__date", "start_time", "id"))
     cards, without = [], []
@@ -1298,7 +1319,7 @@ def taxi_cards(request, pk):
 @staff_required
 def trip_check_page(request, pk):
     """The trip check: the rules' findings (always fresh) and Claude's last review, run again on request."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     if request.method == "POST":
         if not claude_read.enabled():
             messages.error(request, "Claude isn't set up on this site, so only the checks below ran.")
@@ -1328,7 +1349,7 @@ def _stop_places(trip):
 
 @staff_required
 def guides_page(request, pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     public = trip.get_public_url()
     stops = _stop_places(trip)
     for stop in stops:
@@ -1348,7 +1369,7 @@ def _trip_stop(trip, place_pk):
 @require_POST
 def guide_draft(request, pk, place_pk):
     """Draft with Claude (or Draft again): the guide is saved unpublished, for checking."""
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stop = _trip_stop(trip, place_pk)
     if not claude_read.enabled():
         messages.error(request, "Claude isn't set up on this site, so guides have to be written by hand.")
@@ -1363,7 +1384,7 @@ def guide_draft(request, pk, place_pk):
 
 @staff_required
 def guide_edit(request, pk, place_pk):
-    trip = _trip(pk)
+    trip = _trip(request, pk)
     stop = _trip_stop(trip, place_pk)
     guide = stop["guide"] or PlaceGuide(place=stop["place"])
     form = PlaceGuideForm(request.POST or None, instance=guide)

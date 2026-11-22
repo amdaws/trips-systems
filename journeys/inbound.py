@@ -14,6 +14,7 @@ import time
 from email.utils import parseaddr
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
@@ -58,9 +59,17 @@ def inbound_email(request, token):
     if not text.strip():
         return HttpResponse("empty")
 
-    trip = booking_import.guess_trip(booking_import.parse(text, subject=subject), Trip.objects.all())
+    owner, trips = None, Trip.objects.all()
+    if settings.HUB_MODE:
+        # Into the inbox of the Hub person who forwarded it (their Hub email address), matched to one of their own trips.
+        owner = get_user_model().objects.filter(email__iexact=address, username__startswith="hub-", is_active=True).first() if address else None
+        if owner is None:
+            log.warning("Ignored a forwarded email from %s (no Hub person has that address)", address or "unknown")
+            return HttpResponse("ignored")
+        trips = Trip.objects.owned_by(owner)
+    trip = booking_import.guess_trip(booking_import.parse(text, subject=subject), trips)
     BookingImport.objects.create(
-        trip=trip, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200],
+        trip=trip, owner=owner, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200],
         text=booking_import.redact(booking_import.clean_text(text))[:200_000],
     )
     log.info("Received a booking email: %s", subject[:80])

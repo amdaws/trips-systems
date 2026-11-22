@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -263,6 +264,25 @@ class Airline(models.Model):
         return f"{self.code} {self.name}"
 
 
+def plans_for(user):
+    """Q for the trips this person may plan. In the Hub every trip has an owner and people see only their own. On its own
+    server, the planner's staff also see trips with no owner (made before trips had owners)."""
+    if not getattr(user, "is_authenticated", False):
+        return None
+    if settings.HUB_MODE:
+        return Q(owner=user)
+    if not user.is_staff:
+        return None
+    return Q(owner=user) | Q(owner__isnull=True)
+
+
+class TripQuerySet(models.QuerySet):
+    def owned_by(self, user):
+        """Only the trips this person may plan (see plans_for)."""
+        rule = plans_for(user)
+        return self.none() if rule is None else self.filter(rule)
+
+
 class Trip(models.Model):
     class Visibility(models.TextChoices):
         PRIVATE = "private", "Private: only you"
@@ -271,6 +291,8 @@ class Trip(models.Model):
 
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=100, unique=True)
+    # Whose trip it is: only they plan it and see its private details (Hub). Empty on trips made before owners existed.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="trips")
     summary = models.TextField(blank=True, help_text="Public introduction shown at the top of the trip page.")
     notes = models.TextField("private notes", blank=True)
     start_date = models.DateField()
@@ -292,6 +314,16 @@ class Trip(models.Model):
     calendar_token = models.CharField(max_length=40, unique=True, default=new_token, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TripQuerySet.as_manager()
+
+    def is_planned_by(self, user):
+        """Whether this person plans this trip: its owner (or, on the planner's own server, staff for a trip with no owner)."""
+        if not getattr(user, "is_authenticated", False):
+            return False
+        if self.owner_id is not None:
+            return self.owner_id == user.pk
+        return not settings.HUB_MODE and user.is_staff
 
     class Meta:
         ordering = ["-start_date"]
@@ -811,6 +843,8 @@ class BookingImport(models.Model):
         DISMISSED = "dismissed", "Dismissed"
 
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name="imports")
+    # Whose bookings inbox it is in (Hub). Empty on imports made before owners existed.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="booking_imports")
     source = models.CharField(max_length=10, choices=Source.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
     subject = models.CharField(max_length=300, blank=True)

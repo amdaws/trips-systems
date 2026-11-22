@@ -2,6 +2,7 @@
 <html lang="en-AU">
 <head>
   <meta charset="utf-8">
+  {% if hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right"></script>{# the Hub's corner menu, for people signed in to the Hub #}{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site.name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ site.tagline }}{% endblock %}">

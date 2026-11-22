@@ -41,6 +41,17 @@ CF_ACCESS_AUD = os.environ.get("CF_ACCESS_AUD", "")  # the application's "Applic
 # The admin lives at a non-default path to keep it out of reach of bots scanning /admin/.
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_PATH", "admin/")
 
+# Inside the Hub (deploy/hub/README.md): the planner is one of the Hub's apps, at HUB_BASE (/apps/planner). The Hub signs
+# people in; its gatekeeper tells the planner who each person is (core/hub.py), and every trip belongs to one person.
+# Off (the default), the planner runs on its own server exactly as before.
+HUB_MODE = env_bool("HUB_MODE")
+HUB_BASE = os.environ.get("HUB_BASE", "/apps/planner").rstrip("/")
+# Shared with the Hub's web server (Caddy), which adds it to every request it passes on. Without it, who-is-this headers
+# are ignored, so nothing else on the network can claim to be someone.
+HUB_PROXY_KEY = os.environ.get("HUB_PROXY_KEY", "")
+if HUB_MODE and len(HUB_PROXY_KEY) < 32:
+    raise ImproperlyConfigured("HUB_PROXY_KEY (32+ characters, the same as the Hub's HUB_PLANNER_PROXY_KEY) must be set in HUB_MODE.")
+
 
 # Application definition
 
@@ -63,6 +74,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # In the Hub: who the person is comes from the Hub, not from the planner's own login (does nothing otherwise).
+    "core.hub.HubIdentityMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -90,6 +103,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.csp",
                 "core.context_processors.site",
+                "core.hub.context",
             ],
         },
     },
@@ -204,6 +218,22 @@ CONTENT_SECURITY_POLICY = {
     "frame-ancestors": [CSP.SELF],
     "report-uri": ["/csp-report/"],
 }
+if HUB_MODE:
+    # One of the Hub's apps, at HUB_BASE. Gunicorn is given SCRIPT_NAME (deploy/hub), so requests arrive with the base
+    # removed from their path; FORCE_SCRIPT_NAME makes addresses built without a request (calendars, emails) include it.
+    FORCE_SCRIPT_NAME = HUB_BASE
+    STATIC_URL = HUB_BASE + "/static/"
+    # Its own cookie names and paths, so they never mix with the Hub's.
+    SESSION_COOKIE_NAME, SESSION_COOKIE_PATH = "planner_sid", HUB_BASE + "/"
+    CSRF_COOKIE_NAME, CSRF_COOKIE_PATH = "planner_csrf", HUB_BASE + "/"
+    # The Hub's sign-in page (it sends people back via ?next=); the planner's own login form is not used.
+    LOGIN_URL = "/auth/"
+    # The Hub shows apps in a frame on its own front page (same site only, as the CSP's frame-ancestors says).
+    X_FRAME_OPTIONS = "SAMEORIGIN"
+    CONTENT_SECURITY_POLICY["report-uri"] = [HUB_BASE + "/csp-report/"]
+    # Secure cookies need HTTPS. Set DJANGO_SECURE_COOKIES=1 once the Hub has its domain and certificate.
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES")
+
 SECURE_CSP = CONTENT_SECURITY_POLICY if env_bool("DJANGO_CSP_ENFORCE") else {}
 SECURE_CSP_REPORT_ONLY = {} if env_bool("DJANGO_CSP_ENFORCE") else CONTENT_SECURITY_POLICY
 

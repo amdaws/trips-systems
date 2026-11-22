@@ -138,13 +138,18 @@ def _rules(data):
 
 
 def _is_staff(request):
+    """Whether this visitor may use the planner's own tools here (add to a trip, flight search): anyone the Hub signed in
+    (HUB_MODE), or the planner's staff on its own server."""
+    if settings.HUB_MODE:
+        return request.user.is_authenticated and request.user.is_active
     return request.user.is_active and request.user.is_staff
 
 
-def _trip_choices():
-    """Trips to add a journey to: those still to come (soonest first), then the rest (latest first)."""
+def _trip_choices(user):
+    """This person's trips to add a journey to: those still to come (soonest first), then the rest (latest first)."""
     today = timezone.localdate()
-    trips = list(Trip.objects.filter(end_date__gte=today).order_by("start_date")) + list(Trip.objects.filter(end_date__lt=today).order_by("-start_date"))
+    mine = Trip.objects.owned_by(user)
+    trips = list(mine.filter(end_date__gte=today).order_by("start_date")) + list(mine.filter(end_date__lt=today).order_by("-start_date"))
     return [{"id": trip.pk, "title": trip.title, "start": trip.start_date.isoformat(), "end": trip.end_date.isoformat(),
              "dates": f"{trip.start_date:%-d %b} – {trip.end_date:%-d %b %Y}"} for trip in trips]
 
@@ -157,7 +162,7 @@ def journey_page(request):
               for slug, city in transit.CITIES.items() if transit.network(slug)]
     credits = ", ".join(transit.CITIES[c["slug"]]["credit"] for c in cities)
     staff = _is_staff(request)
-    context = {"cities": cities, "credits": credits, "trips": _trip_choices() if staff else None,
+    context = {"cities": cities, "credits": credits, "trips": _trip_choices(request.user) if staff else None,
                "flight_search": staff and flight_search.enabled(), "modes": MODES, "walks": journey.WALKS}
     response = render(request, "journeys/journey.html", context)
     response["Cache-Control"] = "no-store"
@@ -332,7 +337,7 @@ def api_add_to_trip(request):
     if not _is_staff(request):
         return _reply({"error": "Sign in to add journeys to a trip."}, 403)
     data = _body(request, MAX_ADD_BODY)
-    trip = Trip.objects.filter(pk=data.get("trip") if str(data.get("trip", "")).isdigit() else None).first()
+    trip = Trip.objects.owned_by(request.user).filter(pk=data.get("trip") if str(data.get("trip", "")).isdigit() else None).first()
     if not trip:
         return _reply({"error": "Choose a trip."}, 400)
     try:

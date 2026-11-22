@@ -47,11 +47,15 @@
 {% endblock %}
 
 {% block footer_extra %}
+{% if hub_mode %}{# in the Hub: signing out is in the Hub's corner menu; the raw data is for the Hub's admins #}
+{% if request.user.is_staff %}<div class="cluster"><a href="{% url 'admin:index' %}">Raw data (admin)</a></div>{% endif %}
+{% else %}
 <form method="post" action="{% url 'manage:logout' %}" class="cluster">
   {% csrf_token %}
-  <a href="/{{ site.admin_path }}">Raw data (admin)</a>
+  <a href="{% url 'admin:index' %}">Raw data (admin)</a>
   <button class="btn btn--small" type="submit">Log out</button>
 </form>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

@@ -22,7 +22,7 @@ class Command(BaseCommand):
         parser.add_argument("--max-seconds", type=int, default=1500)
 
     def handle(self, *args, **options):
-        lock_path = Path(settings.DATABASES["default"]["NAME"]).with_name("jobs.lock")
+        lock_path = Path(settings.DATA_DIR) / "jobs.lock"
         with open(lock_path, "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q, Value
+from django.db.models.functions import NullIf
 from django.urls import reverse
 
 
@@ -187,9 +188,10 @@ class Place(models.Model):
     class Meta:
         ordering = ["name"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["source", "source_id"], condition=~Q(source_id=""), name="unique_place_per_source"
-            )
+            # One place per source id; a blank id (a place added by hand) counts as no id. Written as an index on
+            # NULLIF(source_id, '') rather than a condition, because MySQL (the Hub's database) has no conditional
+            # unique constraints, and several NULLs never clash.
+            models.UniqueConstraint(F("source"), NullIf("source_id", Value("")), name="unique_place_per_source")
         ]
 
     def __str__(self):

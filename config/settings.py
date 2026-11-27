@@ -116,21 +116,47 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
-# SQLite for now; switching to PostgreSQL later is a change to this block plus a data copy.
+# SQLite by default: one file, DJANGO_DB_PATH. With DJANGO_DB_ENGINE=mysql it is a MySQL database instead; inside the Hub
+# that is the planner's own database ("planner", its own user) on the Hub's MySQL server (deploy/hub/README.md).
+# The folder beside the SQLite file holds the planner's other files either way (route data, the jobs lock): DATA_DIR.
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("DJANGO_DB_PATH", BASE_DIR / "db.sqlite3"),
-        "OPTIONS": {
-            # IMMEDIATE avoids "database is locked" errors when two requests write at once;
-            # WAL lets pages keep reading while a write is in progress.
-            "transaction_mode": "IMMEDIATE",
-            "timeout": 5,
-            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
-        },
+DB_PATH = Path(os.environ.get("DJANGO_DB_PATH") or BASE_DIR / "db.sqlite3")
+DATA_DIR = Path(os.environ.get("DJANGO_DATA_DIR") or DB_PATH.parent)
+
+if os.environ.get("DJANGO_DB_ENGINE", "sqlite") == "mysql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.environ.get("DJANGO_DB_NAME", "planner"),
+            "USER": os.environ.get("DJANGO_DB_USER", "planner_app"),
+            "PASSWORD": os.environ.get("DJANGO_DB_PASSWORD", ""),
+            "HOST": os.environ.get("DJANGO_DB_HOST", "127.0.0.1"),
+            "PORT": os.environ.get("DJANGO_DB_PORT", "3306"),
+            # Keep a connection open for a minute between requests (the database is across the network), checked first.
+            "CONN_MAX_AGE": 60,
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": {
+                "charset": "utf8mb4",
+                # The connection is encrypted; DJANGO_DB_SSL=0 only for a test database on this machine.
+                "ssl_mode": "REQUIRED" if env_bool("DJANGO_DB_SSL", True) else "DISABLED",
+            },
+            "TEST": {"CHARSET": "utf8mb4", "COLLATION": "utf8mb4_0900_ai_ci"},
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": DB_PATH,
+            "OPTIONS": {
+                # IMMEDIATE avoids "database is locked" errors when two requests write at once;
+                # WAL lets pages keep reading while a write is in progress.
+                "transaction_mode": "IMMEDIATE",
+                "timeout": 5,
+                "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+            },
+        }
+    }
 
 
 # Password validation
@@ -258,7 +284,7 @@ TFNSW_API_KEY = os.environ.get("TFNSW_API_KEY", "")
 TRANSPORT_VIC_API_KEY = os.environ.get("TRANSPORT_VIC_API_KEY", "")
 
 # Each city's full timetable for the public journey planner (journeys/timetable.py), beside the database.
-TRANSIT_DIR = Path(os.environ.get("DJANGO_TRANSIT_DIR") or Path(DATABASES["default"]["NAME"]).with_name("transit"))
+TRANSIT_DIR = Path(os.environ.get("DJANGO_TRANSIT_DIR") or DATA_DIR / "transit")
 
 # Real flight routes from adsb.lol's free open archive (journeys/adsb_archive.py); set to 0 to draw arcs.
 ADSBLOL_TRACKS = env_bool("ADSBLOL_TRACKS", True)

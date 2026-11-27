@@ -42,9 +42,31 @@ The bookings inbox is per person; a forwarded email (Hub mode) goes to the Hub p
 | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_ADMIN_PATH`, `DJANGO_CSP_ENFORCE` | as on its own server, for the Hub's address |
 | `DJANGO_SECURE_COOKIES` | `1` once the Hub has HTTPS (leave out on plain HTTP) |
 | Others (`ANTHROPIC_API_KEY`, `TFNSW_API_KEY`, `TRANSPORT_VIC_API_KEY`, ...) | as `deploy/trips.env.example` |
+| `DJANGO_DB_ENGINE=mysql`, `DJANGO_DB_HOST`, `DJANGO_DB_PORT`, `DJANGO_DB_NAME`, `DJANGO_DB_USER`, `DJANGO_DB_PASSWORD` | the planner's own database on the Hub's MySQL server (below); left out, the database is the SQLite file `DJANGO_DB_PATH` |
 
-The container (`deploy/hub/Dockerfile`) keeps the database, uploads and route data in `/var/lib/trips` (a volume) and
-runs `start.sh` (migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs every 2 minutes).
+The container (`deploy/hub/Dockerfile`) keeps uploads and route data in `/var/lib/trips` (a volume) and runs `start.sh`
+(migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs every 2 minutes).
+
+## The database: MySQL on the Hub's server
+
+Since 28 Nov 2026 the planner's database inside the Hub is MySQL: its own database, `planner`, on the Hub's MySQL
+HeatWave server, with its own user (`planner_app`) that may only touch it, over an encrypted connection. The Hub's own
+user cannot reach it either. The Hub's `ops/setup-planner-db.sh` made both (it asks for the MySQL admin password) and
+wrote the settings to `~/hub-secrets/planner-db.env`, which go in `planner.env`. The Hub's nightly backup dumps it
+(`planner.sql.gz`) beside the Hub's own database.
+
+Moving from SQLite (done once; the same steps move it again if ever needed):
+
+1. Stop the planner (web and jobs) so nothing changes, and keep a copy of `db.sqlite3`.
+2. Bring the SQLite file up to the same migrations as the code (`migrate` with the SQLite settings).
+3. With the MySQL settings: `python manage.py migrate`, then `python manage.py copy_from_sqlite /var/lib/trips/db.sqlite3`.
+   It copies every table with its ids, then reads every row back through Django from both sides and compares them
+   field by field; any difference stops it.
+4. Add the MySQL settings to `planner.env` and start the planner. To go back: remove them; the SQLite file is unchanged.
+
+Differences from SQLite to keep in mind: text compares without regard to capitals or accents (the database's collation,
+`utf8mb4_0900_ai_ci`), as `iexact` and `icontains` expect; and MySQL has no conditional unique constraints, so
+`unique_place_per_source` is an index on `NULLIF(source_id, '')` (`journeys/tests/test_database.py`).
 
 ## Bringing a database from its own server
 
@@ -54,5 +76,6 @@ runs `start.sh` (migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs every 
 
 ## Tests
 
-`DJANGO_DEBUG=1 python manage.py test`: 441 (427 before Hub mode, unchanged; `journeys/tests/test_hub.py` covers Hub
-mode). In the container, run them as root (`--user 0`): during tests the jobs lock is written to the current folder.
+`DJANGO_DEBUG=1 python manage.py test`: 445 (427 before Hub mode, unchanged; `journeys/tests/test_hub.py` covers Hub
+mode). They pass on SQLite and on MySQL 8.4: for MySQL, add the `DJANGO_DB_*` settings of a scratch server where the user
+may create the test database. In the container, run them as root (`--user 0`): during tests the jobs lock is written to the current folder.

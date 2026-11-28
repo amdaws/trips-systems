@@ -68,9 +68,27 @@ matched to any trip they plan.
 | `DJANGO_SECURE_COOKIES` | `1` once the Hub has HTTPS (leave out on plain HTTP) |
 | Others (`ANTHROPIC_API_KEY`, `TFNSW_API_KEY`, `TRANSPORT_VIC_API_KEY`, ...) | as `deploy/trips.env.example` |
 | `DJANGO_DB_ENGINE=mysql`, `DJANGO_DB_HOST`, `DJANGO_DB_PORT`, `DJANGO_DB_NAME`, `DJANGO_DB_USER`, `DJANGO_DB_PASSWORD` | the planner's own database on the Hub's MySQL server (below); left out, the database is the SQLite file `DJANGO_DB_PATH` |
+| `TRIP_EMAIL_DOMAIN`, `INBOUND_EMAIL_TOKEN` | each trip's own address for booking emails (below); the Hub's `./hub.sh mail DOMAIN` writes both |
 
 The container (`deploy/hub/Dockerfile`) keeps uploads and route data in `/var/lib/trips` (a volume) and runs `start.sh`
 (migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs every 2 minutes).
+
+## Booking emails: an address for each trip
+
+Since 29 Nov 2026 a trip can have its own address for booking confirmations, `<name>@TRIP_EMAIL_DOMAIN` (say
+`china@trip-planner.127.technology`), chosen in its Settings ("Booking email address", `Trip.email_name`: 1 to 40 letters,
+numbers and hyphens, one trip each, never a name like postmaster). What the people planning the trip forward there waits in
+the bookings inbox under that trip, for review as any import; `name+anything@` reaches the same trip.
+
+- The Hub's mail service (the Hub's `mail/receiver.py`, `deploy/docker-compose.mail.yml`) takes email on the server's port
+  25 for that domain only, and hands each one to `inbound.py` on the Hub's own network, with the address it was sent to
+  (`X-Envelope-To`) and whether SPF or a DKIM signature confirms its sender (`X-Hub-Mail-Verified`). Before an email is
+  sent it asks `GET inbound/email/<token>/?to=<address>` whether a trip has the address, so a mistyped one bounces.
+- Only someone planning the trip (`Trip.planners()`), from the email address the Hub has for them, can send to its address.
+  Anything else is turned away with a reason the sender's mail service puts in its bounce (`Accept: application/json`):
+  no such trip, not someone planning it, or the sender could not be confirmed.
+- The planner's one receiving address (`inbound/email/<token>/`, for Mailgun or a Cloudflare Worker) still works as before.
+  In Hub mode the bookings inbox no longer shows it: the mail service is set up on the server.
 
 ## The database: MySQL on the Hub's server
 

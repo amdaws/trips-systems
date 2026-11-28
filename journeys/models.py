@@ -12,10 +12,38 @@ from django.db import models
 from django.db.models import F, Q, Value
 from django.db.models.functions import NullIf
 from django.urls import reverse
+from django.utils.text import slugify
 
 
 def new_token():
     return secrets.token_urlsafe(18)
+
+
+EMAIL_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
+# Names a mail domain keeps for its own use (RFC 2142 and the usual system names), never a trip's.
+RESERVED_EMAIL_NAMES = {"abuse", "admin", "administrator", "hostmaster", "info", "mailer-daemon", "noc", "no-reply",
+                        "noreply", "postmaster", "root", "security", "support", "webmaster"}
+
+
+def clean_email_name(value):
+    """A trip's email name as it is kept (lower case, no spaces), or ValidationError."""
+    from django.core.exceptions import ValidationError
+
+    name = (value or "").strip().lower()
+    if "@" in name:
+        name = name.split("@", 1)[0]
+    if not EMAIL_NAME_RE.match(name):
+        raise ValidationError("Use 1 to 40 letters, numbers and hyphens, starting and ending with a letter or number.")
+    if name in RESERVED_EMAIL_NAMES:
+        raise ValidationError(f"'{name}' is kept for the mail system. Choose another name.")
+    return name
+
+
+def email_name_for(title):
+    """A first suggestion for a trip's email name: the first word of its title ('China 2027' -> 'china')."""
+    words = slugify(unicodedata.normalize("NFKD", title or "")).split("-")
+    name = next((w for w in words if w and not w.isdigit()), "") or "-".join(words)
+    return name[:40].strip("-") if name and name not in RESERVED_EMAIL_NAMES else ""
 
 
 VISIBILITY_HELP = "Public: anyone can see it on the trip's pages. Private: only the people planning the trip (signed in) and people with the secret link."
@@ -319,10 +347,25 @@ class Trip(models.Model):
         "countdown words", max_length=80, blank=True, help_text="Shown with the countdown, e.g. 'until we fly to Hong Kong'.")
     share_token = models.CharField(max_length=40, unique=True, default=new_token, editable=False)
     calendar_token = models.CharField(max_length=40, unique=True, default=new_token, editable=False)
+    # The trip's own address for booking emails: <email_name>@TRIP_EMAIL_DOMAIN. What its planners forward there waits in the
+    # bookings inbox under this trip (journeys/inbound.py). Empty: no address of its own.
+    email_name = models.CharField("booking email address", max_length=40, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = TripQuerySet.as_manager()
+
+    def email_address(self):
+        """Where to forward this trip's booking confirmations, or "" when it has no address (or addresses are off)."""
+        return f"{self.email_name}@{settings.TRIP_EMAIL_DOMAIN}" if self.email_name and settings.TRIP_EMAIL_DOMAIN else ""
+
+    @classmethod
+    def for_email(cls, address):
+        """The trip a booking email was sent to (name@TRIP_EMAIL_DOMAIN, or name+anything@...), or None."""
+        local, _, domain = (address or "").strip().lower().rpartition("@")
+        if not (settings.TRIP_EMAIL_DOMAIN and local and domain == settings.TRIP_EMAIL_DOMAIN):
+            return None
+        return cls.objects.filter(email_name=local.split("+", 1)[0]).first()
 
     def is_planned_by(self, user):
         """Whether this person plans this trip: whoever started it or a co-organiser (or, on the planner's own server, staff

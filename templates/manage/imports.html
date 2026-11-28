@@ -44,11 +44,19 @@
 
 <section class="card card--flat stack" style="--stack: var(--space-xs)">
   <h2 style="font-size: var(--step-1)">Forward confirmations by email</h2>
+  {% if email_domain %}
+  <p class="small">Each trip can have its own address: what you forward there waits here under that trip. Choose it in the trip's Settings ("Booking email address"). Only the people planning a trip can send to it, from the email address they sign in with.</p>
+  {% if trip_addresses %}
+  <ul class="list-plain small">{% for t, address in trip_addresses %}<li><code>{{ address }}</code> · <a href="{% url 'manage:trip' t.pk %}">{{ t }}</a></li>{% endfor %}</ul>
+  {% else %}
+  <p class="small muted">None of your trips has an address yet.</p>
+  {% endif %}
+  {% endif %}
   {% if inbound_url %}
   <p class="small">The receiving end is ready. Emails sent to it appear above for review.</p>
   <p class="small">Receiving address (keep it private): <code style="word-break: break-all">{{ inbound_url }}</code></p>
   <p class="small muted">{% if allowed_senders %}Accepted from: {{ allowed_senders|join:", " }}.{% else %}Accepted from any sender who knows the address.{% endif %}</p>
-  {% else %}
+  {% elif not email_domain %}
   <p class="small muted">Not switched on yet.</p>
   {% endif %}
 </section>

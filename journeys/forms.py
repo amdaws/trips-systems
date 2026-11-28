@@ -4,12 +4,13 @@ import re
 from datetime import time
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 
 from core import hub
 
-from .models import CURRENCIES, MAX_CO_ORGANISERS, BudgetItem, ChecklistItem, Day, Document, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip, person_name
+from .models import CURRENCIES, MAX_CO_ORGANISERS, BudgetItem, ChecklistItem, Day, Document, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip, clean_email_name, email_name_for, person_name
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 # Times are typed and shown in 24-hour form (07:20, 21:42), whatever the browser's own clock style:
@@ -111,7 +112,7 @@ class TripForm(forms.ModelForm):
     class Meta:
         model = Trip
         fields = ["title", "slug", "start_date", "end_date", "summary", "visibility", "hide_dates", "train_ticket_window",
-                  "show_countdown", "countdown_to", "countdown_label", "notes"]
+                  "show_countdown", "countdown_to", "countdown_label", "notes", "email_name"]
         widgets = {"start_date": DATE, "end_date": DATE, "summary": forms.Textarea(attrs={"rows": 3}), "notes": forms.Textarea(attrs={"rows": 4}),
                    "countdown_to": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
         help_texts = {"slug": "Used in the public address: /trips/<slug>/"}
@@ -124,6 +125,26 @@ class TripForm(forms.ModelForm):
             self.fields["countdown_to"].help_text = f"In {first.origin.city_name} time. Leave empty to count down to the first flight or train."
         if self.zone and self.instance.countdown_to:
             self.initial["countdown_to"] = self.instance.countdown_to.astimezone(self.zone).replace(tzinfo=None)
+        # The trip's own address for booking emails (journeys/inbound.py), once the planner has a mail domain.
+        if not settings.TRIP_EMAIL_DOMAIN:
+            del self.fields["email_name"]
+        else:
+            field = self.fields["email_name"]
+            suggestion = email_name_for(self.instance.title) if self.instance.pk else ""
+            field.widget.attrs.update({"placeholder": suggestion or "china", "autocomplete": "off", "spellcheck": "false",
+                                       "autocapitalize": "none", "maxlength": "40"})
+            field.help_text = (f"@{settings.TRIP_EMAIL_DOMAIN}: forward booking confirmations there and they wait in the "
+                               "bookings inbox under this trip. Only the people planning the trip can send to it, from the "
+                               "email address they sign in with. Letters, numbers and hyphens.")
+
+    def clean_email_name(self):
+        value = self.cleaned_data.get("email_name")
+        if not (value or "").strip():
+            return None
+        name = clean_email_name(value)
+        if Trip.objects.filter(email_name=name).exclude(pk=self.instance.pk).exists():
+            raise ValidationError(f"{name}@{settings.TRIP_EMAIL_DOMAIN} is already another trip's address. Choose another name.")
+        return name
 
     def clean_countdown_to(self):
         """The time as typed, in the first departure city's time (not the server's)."""

@@ -301,6 +301,10 @@ FLIGHTRADAR24_API_TOKEN = os.environ.get("FLIGHTRADAR24_API_TOKEN", "")
 INBOUND_EMAIL_TOKEN = os.environ.get("INBOUND_EMAIL_TOKEN", "")
 MAILGUN_WEBHOOK_SIGNING_KEY = os.environ.get("MAILGUN_WEBHOOK_SIGNING_KEY", "")
 INBOUND_ALLOWED_SENDERS = [s.lower() for s in env_list("INBOUND_ALLOWED_SENDERS")]
+# Each trip's own address for booking emails: <its email name>@TRIP_EMAIL_DOMAIN (Trip.email_name). Whatever receives
+# mail for the domain (on the Hub: its mail service, deploy/mail/) hands each email to inbound.py with the address it
+# was sent to. Empty: trips have no addresses of their own.
+TRIP_EMAIL_DOMAIN = os.environ.get("TRIP_EMAIL_DOMAIN", "").strip().lower()
 
 # Claude reads booking pages, pasted page text and confirmations for the planner (journeys/claude_read.py).
 # Off without a key: the planner's own pattern-matching readers are used instead.

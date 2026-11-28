@@ -364,6 +364,8 @@ def trip_overview(request, pk):
         pending_routes=trip.legs.filter(path_status=Leg.PathStatus.PENDING).count(),
         share=_share_links(request, trip),
         today=today,
+        email_domain=settings.TRIP_EMAIL_DOMAIN,   # the trip's own address for booking emails (journeys/inbound.py)
+        email_waiting=trip.imports.filter(status=BookingImport.Status.NEW).count(),
     )
     return render(request, "manage/trip.html", context)
 
@@ -1188,9 +1190,14 @@ def imports(request):
         return redirect("manage:import_review", record.pk)
     waiting = _imports(request.user).filter(status=BookingImport.Status.NEW).select_related("trip")
     done = _imports(request.user).exclude(status=BookingImport.Status.NEW).select_related("trip", "stay", "leg", "item")[:20]
-    inbound = request.build_absolute_uri(reverse("inbound_email", args=[settings.INBOUND_EMAIL_TOKEN])) if settings.INBOUND_EMAIL_TOKEN else None
+    # The one receiving address, for setting up Mailgun or a Worker: on the planner's own server only (in the Hub its mail
+    # service is set up on the server, and every trip can have an address of its own instead).
+    inbound = (request.build_absolute_uri(reverse("inbound_email", args=[settings.INBOUND_EMAIL_TOKEN]))
+               if settings.INBOUND_EMAIL_TOKEN and not settings.HUB_MODE else None)
+    addresses = [(t, t.email_address()) for t in Trip.objects.owned_by(request.user).exclude(email_name=None).order_by("start_date")] if settings.TRIP_EMAIL_DOMAIN else []
     return render(request, "manage/imports.html", {"form": form, "waiting": waiting, "done": done, "inbound_url": inbound,
-                                                   "allowed_senders": settings.INBOUND_ALLOWED_SENDERS})
+                                                   "allowed_senders": settings.INBOUND_ALLOWED_SENDERS,
+                                                   "email_domain": settings.TRIP_EMAIL_DOMAIN, "trip_addresses": addresses})
 
 
 @staff_required

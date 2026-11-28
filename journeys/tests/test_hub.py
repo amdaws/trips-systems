@@ -3,6 +3,7 @@ has an owner, and nobody sees or changes anyone else's trips."""
 
 from datetime import date
 from io import StringIO
+from unittest import mock
 from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
@@ -29,6 +30,9 @@ def hub(user_id, role="member", email=None, name="", key=KEY):
 @override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY, INBOUND_EMAIL_TOKEN="inbound-token-123", INBOUND_ALLOWED_SENDERS=[])
 class HubTests(TestCase):
     def setUp(self):
+        patcher = mock.patch("core.hub.people", return_value=[])   # nobody else in the Hub (test_co_organisers.py covers it)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         User = get_user_model()
         self.ann = User.objects.create(username="hub-1", email="ann@example.test")
         self.ben = User.objects.create(username="hub-2", email="ben@example.test")

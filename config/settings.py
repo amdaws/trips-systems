@@ -42,7 +42,8 @@ CF_ACCESS_AUD = os.environ.get("CF_ACCESS_AUD", "")  # the application's "Applic
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_PATH", "admin/")
 
 # Inside the Hub (deploy/hub/README.md): the planner is one of the Hub's apps, at HUB_BASE (/apps/planner). The Hub signs
-# people in; its gatekeeper tells the planner who each person is (core/hub.py), and every trip belongs to one person.
+# people in; its gatekeeper tells the planner who each person is (core/hub.py). Every trip has the person who started it,
+# and anyone they plan it with (co-organisers).
 # Off (the default), the planner runs on its own server exactly as before.
 HUB_MODE = env_bool("HUB_MODE")
 HUB_BASE = os.environ.get("HUB_BASE", "/apps/planner").rstrip("/")
@@ -51,6 +52,9 @@ HUB_BASE = os.environ.get("HUB_BASE", "/apps/planner").rstrip("/")
 HUB_PROXY_KEY = os.environ.get("HUB_PROXY_KEY", "")
 if HUB_MODE and len(HUB_PROXY_KEY) < 32:
     raise ImproperlyConfigured("HUB_PROXY_KEY (32+ characters, the same as the Hub's HUB_PLANNER_PROXY_KEY) must be set in HUB_MODE.")
+# The Hub's own service, on the Hub's network (never through its web server): the planner asks it who may plan a trip with
+# whom (core/hub.people), sending HUB_PROXY_KEY.
+HUB_API = os.environ.get("HUB_API", "http://api:8080").rstrip("/")
 
 
 # Application definition

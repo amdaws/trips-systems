@@ -17,7 +17,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -25,6 +25,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
+
+from core import hub
 
 from . import activity_import, booking_costs, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
@@ -38,10 +40,11 @@ from .forms import (
     LegForm,
     PlaceGuideForm,
     StayForm,
+    PlanningWithForm,
     TravellerFormSet,
     TripForm,
 )
-from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, ChecklistItem, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise
+from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, ChecklistItem, CoOrganiser, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise, person_name
 from .search import MODE_KINDS, find_places, match_airport, match_station, parse_leg, place_json
 
 def _may_plan(user):
@@ -226,17 +229,34 @@ def _parse_day(day_date):
 @staff_required
 def dashboard(request):
     today = timezone.localdate()
-    trips = Trip.objects.owned_by(request.user).annotate(n_legs=Count("legs", distinct=True)).order_by("-start_date")
+    trips = (Trip.objects.owned_by(request.user).annotate(n_legs=Count("legs", distinct=True)).order_by("-start_date")
+             .select_related("owner").prefetch_related(Prefetch("co_organisers", queryset=CoOrganiser.objects.select_related("user"))))
+    for trip in trips:   # who else plans each one, by name
+        trip.planning_with = [person_name(u) for u in trip.planners() if u.pk != request.user.pk]
     inbox_count = _imports(request.user).filter(status=BookingImport.Status.NEW).count()
     return render(request, "manage/dashboard.html", {"trips": trips, "today": today, "inbox_count": inbox_count})
+
+
+def _planning_with(request, trip=None):
+    """The trip form's "Planning with" (in the Hub only: the people come from the Hub)."""
+    if not settings.HUB_MODE:
+        return None
+    return PlanningWithForm(request.POST or None, prefix="planning", user=request.user, trip=trip, hub_people=hub.people())
+
+
+def _names(users):
+    names = [person_name(u) for u in users]
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)
 
 
 @staff_required
 def trip_create(request):
     form = TripForm(request.POST or None)
     formset = TravellerFormSet(request.POST or None, prefix="travellers")
+    planning = _planning_with(request)
     form.fields["slug"].required = False
-    if request.method == "POST" and form.is_valid() and formset.is_valid():
+    if request.method == "POST" and form.is_valid() and formset.is_valid() and (planning is None or planning.is_valid()):
+        added = []
         with transaction.atomic():
             trip = form.save(commit=False)
             trip.slug = form.cleaned_data["slug"] or _unique_slug(trip.title)
@@ -244,10 +264,15 @@ def trip_create(request):
             trip.save()
             formset.instance = trip
             formset.save()
+            if planning is not None:
+                added, _ = trip.set_co_organisers(request.user, planning.chosen())
             _sync_days(trip)
-        messages.success(request, f"Created '{trip}'. It's private until you change its visibility.")
+        if added:
+            messages.success(request, f"Created '{trip}', planned with {_names(added)}. It's private (only the people planning it) until you change its visibility.")
+        else:
+            messages.success(request, f"Created '{trip}'. It's private until you change its visibility.")
         return redirect(trip.get_manage_url())
-    return render(request, "manage/trip_form.html", {"form": form, "formset": formset, "creating": True})
+    return render(request, "manage/trip_form.html", {"form": form, "formset": formset, "planning": planning, "creating": True})
 
 
 @staff_required
@@ -255,16 +280,28 @@ def trip_settings(request, pk):
     trip = _trip(request, pk)
     form = TripForm(request.POST or None, instance=trip)
     formset = TravellerFormSet(request.POST or None, instance=trip, prefix="travellers")
-    if request.method == "POST" and form.is_valid() and formset.is_valid():
+    planning = _planning_with(request, trip)
+    if request.method == "POST" and form.is_valid() and formset.is_valid() and (planning is None or planning.is_valid()):
+        added = gone = ()
         with transaction.atomic():
             trip = form.save()
             formset.save()
-            added, kept = _sync_days(trip)
-        messages.success(request, "Trip settings saved." + (f" Added {added} new day(s)." if added else ""))
+            if planning is not None:
+                added, gone = trip.set_co_organisers(request.user, planning.chosen())
+            added_days, kept = _sync_days(trip)
+        messages.success(request, "Trip settings saved." + (f" Added {added_days} new day(s)." if added_days else ""))
+        if added:
+            messages.success(request, f"{_names(added)} now plan{'s' if len(added) == 1 else ''} this trip with you.")
+        if gone:
+            messages.success(request, f"{_names(gone)} no longer plan{'s' if len(gone) == 1 else ''} this trip.")
         if kept:
             messages.warning(request, f"{len(kept)} day(s) outside the new dates still have plans: " + ", ".join(f"{d.date:%-d %b}" for d in kept))
         return redirect("manage:trip_settings", trip.pk)
-    return render(request, "manage/trip_form.html", _context(trip, "settings", form=form, formset=formset, share=_share_links(request, trip)))
+    heir = trip.co_organisers.select_related("user").first()
+    return render(request, "manage/trip_form.html", _context(
+        trip, "settings", form=form, formset=formset, planning=planning, share=_share_links(request, trip),
+        starter=trip.started_by(request.user), heir=person_name(heir.user) if heir else None,
+        started_by=person_name(trip.owner) if trip.owner_id else None))
 
 
 @staff_required
@@ -286,12 +323,33 @@ def trip_new_link(request, pk, which):
 @staff_required
 def trip_delete(request, pk):
     trip = _trip(request, pk)
+    if not trip.started_by(request.user):   # a co-organiser can leave the trip, not delete it for everyone
+        messages.error(request, f"Only {person_name(trip.owner)}, who started this trip, can delete it. You can stop planning it instead.")
+        return redirect("manage:trip_settings", trip.pk)
     if request.method == "POST":
         title = trip.title
         trip.delete()
         messages.success(request, f"Deleted '{title}'.")
         return redirect("manage:dashboard")
     return render(request, "manage/confirm_delete.html", _context(trip, "settings", thing=f"the whole trip '{trip}'", back=reverse("manage:trip_settings", args=[trip.pk])))
+
+
+@staff_required
+@require_POST
+def trip_leave(request, pk):
+    """This person stops planning the trip; the others keep it (whoever started it hands it to whoever joined next)."""
+    with transaction.atomic():
+        trip = get_object_or_404(Trip.objects.owned_by(request.user).select_for_update(), pk=pk)
+        was_starter = trip.owner_id == request.user.pk
+        try:
+            now = trip.leave(request.user)
+        except ValueError:
+            messages.error(request, "You're the only one planning this trip, so there's nobody to leave it to. Delete it instead if you no longer need it.")
+            return redirect("manage:trip_settings", trip.pk)
+    if now is None:
+        raise Http404
+    messages.success(request, f"You no longer plan '{trip}'." + (f" {person_name(now)} looks after it now." if was_starter else ""))
+    return redirect("manage:dashboard")
 
 
 @staff_required

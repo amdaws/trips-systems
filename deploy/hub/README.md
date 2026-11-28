@@ -1,7 +1,7 @@
 # The planner inside the Hub
 
 Written 22 Nov 2026. The Hub (Aaron's family site: sign-in, the app sphere, Travelog and other apps) runs the planner as
-one of its apps, **Trip Planner**, at `/apps/planner/`. Every Hub person given the app plans their own trips. On its own
+one of its apps, **Trip Planner**, at `/apps/planner/`. Every Hub person given the app plans their own trips, alone or with others. On its own
 server (trips.aarondaws.com.au) nothing changes: Hub mode is off unless `HUB_MODE=1`.
 
 ## How it fits
@@ -20,17 +20,41 @@ browser -> Hub's Caddy -> /apps/planner/*:
 `core/hub.py` turns those headers into a planner account `hub-<id>` (Hub admins are planner admins) and ignores them
 without the right `HUB_PROXY_KEY`. The planner's own login page and session are not used in Hub mode.
 
-## Owners
+## Owners and co-organisers
 
-Every `Trip` and `BookingImport` has an `owner` (migration 0031). `Trip.objects.owned_by(user)` and
-`trip.is_planned_by(user)` are the one rule everything uses:
+Every `Trip` and `BookingImport` has an `owner` (migration 0031): for a trip, whoever started it. Since 28 Nov 2026 a trip
+can also have **co-organisers** (`CoOrganiser`, migration 0033), people who plan it with them, e.g. Jack and Aaron planning one
+trip together. `Trip.objects.owned_by(user)` and `trip.is_planned_by(user)` are the one rule everything uses, and both count
+co-organisers:
 
 | | Plans (private pages) | Sees private details on public pages |
 |---|---|---|
-| Hub mode | only their own trips (admins too) | the trip's owner, or the secret link |
-| Own server | staff: their own trips and trips with no owner (everything made before owners existed) | the same, or the secret link |
+| Hub mode | the trips they started or co-organise (admins too: no one else's) | the people planning the trip, or the secret link |
+| Own server | staff: those, and trips with no owner (everything made before owners existed) | the same, or the secret link |
 
-The bookings inbox is per person; a forwarded email (Hub mode) goes to the Hub person with the sender's address.
+### Planning a trip together
+
+Picked the way Travelog picks "Travelled with" (the Hub's `docs/TRAVEL-PROFILE.md`): the trip form's **Planning with**
+lists everyone else the Hub lets open the planner, by name only, never their email address.
+
+- The planner asks the Hub's service directly on the Hub's own network (`HUB_API`, `GET /api/internal/planner/people`, with
+  `HUB_PROXY_KEY`; `core/hub.people`). Caddy never passes `/api/internal/` on from outside. Every pick is checked against
+  that list on the server; someone not on it cannot be added.
+- Someone picked who has never opened the planner gets a planner account `hub-<id>` with their name only. Their email
+  address and role arrive the first time they open it.
+- **Everyone planning a trip** sees and changes all of it: days, transport, stays, budget, checklist, documents, sharing,
+  and the bookings attached to it. The trip is on each person's dashboard ("With Ben").
+- **Anyone planning it can add people.** **Only whoever started it can take someone off** (`Trip.set_co_organisers`), and
+  **only they can delete it**.
+- **Anyone can stop planning it** ("Stop planning this trip", `Trip.leave`); the others keep it. If whoever started it
+  leaves, the person who joined next takes their place. The last person planning a trip cannot leave it to nobody; they
+  delete it instead.
+- If the Hub cannot be asked (`core.hub.people` returns None), the form says so: nobody new can be added just then, and
+  nobody already planning the trip is lost.
+- At most 21 people per trip (the starter and 20 others), as in Travelog.
+
+The bookings inbox is per person; a forwarded email (Hub mode) goes to the Hub person with the sender's address, and can be
+matched to any trip they plan.
 
 ## Settings (Hub mode), in the Hub's `deploy/planner.env`
 
@@ -39,6 +63,7 @@ The bookings inbox is per person; a forwarded email (Hub mode) goes to the Hub p
 | `HUB_MODE` | `1` |
 | `HUB_BASE`, `SCRIPT_NAME` | `/apps/planner` (gunicorn strips `SCRIPT_NAME` from paths; Django adds it to links) |
 | `HUB_PROXY_KEY` | 32+ random characters, the same as `HUB_PLANNER_PROXY_KEY` in the Hub's `deploy/.env` |
+| `HUB_API` | the Hub's service on its own network, for "Planning with" (default `http://api:8080`, the Hub's compose service) |
 | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_ADMIN_PATH`, `DJANGO_CSP_ENFORCE` | as on its own server, for the Hub's address |
 | `DJANGO_SECURE_COOKIES` | `1` once the Hub has HTTPS (leave out on plain HTTP) |
 | Others (`ANTHROPIC_API_KEY`, `TFNSW_API_KEY`, `TRANSPORT_VIC_API_KEY`, ...) | as `deploy/trips.env.example` |
@@ -76,6 +101,6 @@ Differences from SQLite to keep in mind: text compares without regard to capital
 
 ## Tests
 
-`DJANGO_DEBUG=1 python manage.py test`: 445 (427 before Hub mode, unchanged; `journeys/tests/test_hub.py` covers Hub
-mode). They pass on SQLite and on MySQL 8.4: for MySQL, add the `DJANGO_DB_*` settings of a scratch server where the user
+`DJANGO_DEBUG=1 python manage.py test`: 457 (427 before Hub mode, unchanged; `journeys/tests/test_hub.py` covers Hub
+mode, `journeys/tests/test_co_organisers.py` planning a trip together). They pass on SQLite and on MySQL 8.4: for MySQL, add the `DJANGO_DB_*` settings of a scratch server where the user
 may create the test database. In the container, run them as root (`--user 0`): during tests the jobs lock is written to the current folder.

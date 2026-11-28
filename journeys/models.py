@@ -6,6 +6,7 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
@@ -17,7 +18,7 @@ def new_token():
     return secrets.token_urlsafe(18)
 
 
-VISIBILITY_HELP = "Public: anyone can see it on the trip's pages. Private: only you (signed in) and people with the secret link."
+VISIBILITY_HELP = "Public: anyone can see it on the trip's pages. Private: only the people planning the trip (signed in) and people with the secret link."
 
 
 class BookingStatus(models.TextChoices):
@@ -267,15 +268,18 @@ class Airline(models.Model):
 
 
 def plans_for(user):
-    """Q for the trips this person may plan. In the Hub every trip has an owner and people see only their own. On its own
-    server, the planner's staff also see trips with no owner (made before trips had owners)."""
+    """Q for the trips this person may plan: the ones they started and the ones they plan with someone else (co-organisers,
+    CoOrganiser). In the Hub every trip has an owner and nobody sees anyone else's. On its own server, the planner's staff
+    also see trips with no owner (made before trips had owners)."""
     if not getattr(user, "is_authenticated", False):
         return None
+    # A subquery rather than a join, so a trip planned by several people is still one row (counts stay right).
+    mine = Q(owner=user) | Q(pk__in=CoOrganiser.objects.filter(user=user).values("trip_id"))
     if settings.HUB_MODE:
-        return Q(owner=user)
+        return mine
     if not user.is_staff:
         return None
-    return Q(owner=user) | Q(owner__isnull=True)
+    return mine | Q(owner__isnull=True)
 
 
 class TripQuerySet(models.QuerySet):
@@ -287,13 +291,14 @@ class TripQuerySet(models.QuerySet):
 
 class Trip(models.Model):
     class Visibility(models.TextChoices):
-        PRIVATE = "private", "Private: only you"
+        PRIVATE = "private", "Private: only the people planning it"
         UNLISTED = "unlisted", "Unlisted: anyone with the secret link"
         PUBLIC = "public", "Public: listed on the home page"
 
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=100, unique=True)
-    # Whose trip it is: only they plan it and see its private details (Hub). Empty on trips made before owners existed.
+    # Who started the trip. They and its co-organisers (CoOrganiser) plan it and see its private details; nobody else does
+    # (Hub). Only they can take a co-organiser off or delete the trip. Empty on trips made before owners existed.
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="trips")
     summary = models.TextField(blank=True, help_text="Public introduction shown at the top of the trip page.")
     notes = models.TextField("private notes", blank=True)
@@ -320,12 +325,56 @@ class Trip(models.Model):
     objects = TripQuerySet.as_manager()
 
     def is_planned_by(self, user):
-        """Whether this person plans this trip: its owner (or, on the planner's own server, staff for a trip with no owner)."""
+        """Whether this person plans this trip: whoever started it or a co-organiser (or, on the planner's own server, staff
+        for a trip with no owner)."""
         if not getattr(user, "is_authenticated", False):
             return False
         if self.owner_id is not None:
-            return self.owner_id == user.pk
+            return self.owner_id == user.pk or self.co_organisers.filter(user=user).exists()
         return not settings.HUB_MODE and user.is_staff
+
+    def started_by(self, user):
+        """Whether this person started the trip: only they take co-organisers off and delete it. On the planner's own
+        server, a trip with no owner counts as started by its staff, as before owners."""
+        if self.owner_id is not None:
+            return self.owner_id == getattr(user, "pk", None)
+        return not settings.HUB_MODE and getattr(user, "is_staff", False)
+
+    def planners(self):
+        """Everyone planning the trip: whoever started it, then the others in the order they joined."""
+        return ([self.owner] if self.owner_id else []) + [c.user for c in self.co_organisers.all()]
+
+    def set_co_organisers(self, by, people):
+        """Who plans the trip with whoever started it. Anyone planning it may add people; only whoever started it may take
+        someone else off (anyone may leave: leave()). `people` are planner accounts the caller has checked. Returns the
+        accounts added and taken off."""
+        want = {u.pk: u for u in people if u.pk != self.owner_id}
+        have = {c.user_id: c for c in self.co_organisers.all()}
+        gone = [c for uid, c in have.items() if uid not in want]
+        if gone and not self.started_by(by):
+            raise PermissionDenied("Only the person who started a trip can take someone else off it.")
+        if len(want) > MAX_CO_ORGANISERS:
+            raise ValueError(f"A trip can have at most {MAX_CO_ORGANISERS} co-organisers.")
+        added = [u for uid, u in want.items() if uid not in have]
+        CoOrganiser.objects.bulk_create([CoOrganiser(trip=self, user=u, added_by=by) for u in added])
+        CoOrganiser.objects.filter(pk__in=[c.pk for c in gone]).delete()
+        return added, [c.user for c in gone]
+
+    def leave(self, user):
+        """This person stops planning the trip; the others keep it. If they started it, it passes to whoever joined next.
+        Returns who looks after the trip now (None when they were not planning it), or raises ValueError when they are the
+        only one planning it: then there is nobody to leave it to, and deleting it is the way."""
+        if self.owner_id == user.pk:
+            heir = self.co_organisers.order_by("added_at", "pk").first()
+            if heir is None:
+                raise ValueError("You're the only one planning this trip.")
+            self.owner_id = heir.user_id
+            self.save(update_fields=["owner", "updated_at"])
+            heir.delete()
+            return self.owner
+        if self.co_organisers.filter(user=user).delete()[0]:
+            return self.owner
+        return None
 
     class Meta:
         ordering = ["-start_date"]
@@ -376,6 +425,32 @@ class Trip(models.Model):
     @property
     def duration_days(self):
         return (self.end_date - self.start_date).days + 1
+
+
+MAX_CO_ORGANISERS = 20   # as Travelog's "Travelled with" (the Hub's server/src/trips.js, MAX_PEOPLE)
+
+
+def person_name(user):
+    """How a planner account is named to the other people planning a trip: the name the Hub gave it (never the email)."""
+    return user.first_name or user.username
+
+
+class CoOrganiser(models.Model):
+    """Someone who plans a trip with whoever started it (Trip.owner): they see and change everything in it, as the starter
+    does, except taking someone else off it or deleting it. In the Hub they are picked from everyone the Hub lets open
+    the planner ("Planning with", the same way Travelog's "Travelled with" works)."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="co_organisers")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="co_organising")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["added_at", "pk"]
+        constraints = [models.UniqueConstraint(fields=["trip", "user"], name="one_co_organiser_per_trip")]
+
+    def __str__(self):
+        return f"{person_name(self.user)} plans {self.trip}"
 
 
 class Traveller(models.Model):

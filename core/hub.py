@@ -13,6 +13,9 @@ headers are ignored, so nothing else on the network can claim to be someone. Eac
 """
 
 import hmac
+import json
+import logging
+import urllib.request
 from urllib.parse import quote, unquote
 
 from django.conf import settings
@@ -42,6 +45,50 @@ def _person(meta):
         for field in changed:
             setattr(user, field, wanted[field])
         user.save()
+    return user
+
+
+log = logging.getLogger(__name__)
+# Straight to the Hub's service on its own network: no proxy from the environment.
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def people():
+    """Everyone the Hub lets open the planner, as [{"id": Hub id, "name": their name}] (never email addresses): who may be
+    picked to plan a trip with someone ("Planning with"). Asked server to server (the Hub's server/src/routes/planner.js)
+    with the key only the planner and the Hub's web server know. None when the Hub cannot be asked just now."""
+    request = urllib.request.Request(settings.HUB_API + "/api/internal/planner/people",
+                                     headers={"X-Hub-Proxy-Key": settings.HUB_PROXY_KEY, "Accept": "application/json"})
+    try:
+        with _opener.open(request, timeout=4) as response:
+            data = json.load(response)
+    except (OSError, ValueError) as error:
+        log.warning("Could not ask the Hub who can plan trips: %s", error)
+        return None
+    found = data.get("people") if isinstance(data, dict) else None
+    if not isinstance(found, list):
+        return None
+    out = []
+    for p in found:
+        if isinstance(p, dict) and type(p.get("id")) is int and p["id"] > 0 and isinstance(p.get("name"), str):
+            out.append({"id": p["id"], "name": p["name"][:150]})
+    return out
+
+
+def hub_id(user):
+    """The Hub person's id of a planner account ("hub-<id>"), or None for an account of the planner's own."""
+    rest = user.username[4:] if user.username.startswith("hub-") else ""
+    return int(rest) if rest.isdigit() else None
+
+
+def account_for(person):
+    """The planner account of a Hub person ({"id", "name"} from people()). Someone who has never opened the planner gets
+    one now, with their name only; their email address and role arrive the first time they open it (_person)."""
+    User = get_user_model()
+    user, created = User.objects.get_or_create(username=f"hub-{person['id']}", defaults={"first_name": person["name"]})
+    if created:
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
     return user
 
 

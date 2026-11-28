@@ -7,7 +7,9 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 
-from .models import CURRENCIES, BudgetItem, ChecklistItem, Day, Document, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip
+from core import hub
+
+from .models import CURRENCIES, MAX_CO_ORGANISERS, BudgetItem, ChecklistItem, Day, Document, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip, person_name
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 # Times are typed and shown in 24-hour form (07:20, 21:42), whatever the browser's own clock style:
@@ -144,6 +146,47 @@ class TripForm(forms.ModelForm):
 
 
 TravellerFormSet = inlineformset_factory(Trip, Traveller, fields=["name", "initials"], extra=1, can_delete=True)
+
+
+class PlanningWithForm(forms.Form):
+    """"Planning with" on the trip form (Hub only): who plans the trip with whoever started it. On offer is everyone else the
+    Hub lets open the planner, by name only (core/hub.people), as in Travelog's "Travelled with". Whoever started the trip
+    sees everyone planning it ticked and may untick them; anyone else planning it may only add people
+    (Trip.set_co_organisers)."""
+
+    people = forms.TypedMultipleChoiceField(label="Planning with", required=False, coerce=int, widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, *args, user, trip=None, hub_people=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unavailable = hub_people is None          # the Hub could not be asked: nobody new can be added just now
+        self.starter = trip is None or trip.started_by(user)
+        self.current = {}                              # Hub id -> planner account, for everyone planning it now (but the starter)
+        if trip is not None:
+            for c in trip.co_organisers.select_related("user"):
+                if hub.hub_id(c.user) is not None:
+                    self.current[hub.hub_id(c.user)] = c.user
+        skip = {hub.hub_id(user), hub.hub_id(trip.owner) if trip is not None and trip.owner_id else None}
+        self.offer = {p["id"]: p for p in hub_people or [] if p["id"] not in skip and (self.starter or p["id"] not in self.current)}
+        if self.starter:   # so whoever started it can take off someone who has since lost the planner
+            for i, u in self.current.items():
+                self.offer.setdefault(i, {"id": i, "name": person_name(u)})
+            self.initial["people"] = list(self.current)
+        self.fields["people"].choices = sorted(((i, p["name"]) for i, p in self.offer.items()), key=lambda c: (c[1].casefold(), c[0]))
+        self.started = None if self.starter else person_name(trip.owner)
+        self.already = [] if self.starter else [person_name(u) for u in self.current.values()]
+
+    def clean_people(self):
+        ids = set(self.cleaned_data["people"]) | (set() if self.starter else set(self.current))
+        if len(ids) > MAX_CO_ORGANISERS:
+            raise ValidationError(f"A trip can be planned by at most {MAX_CO_ORGANISERS + 1} people.")
+        return self.cleaned_data["people"]
+
+    def chosen(self):
+        """Planner accounts of everyone who should plan the trip besides whoever started it."""
+        picked = {i: self.current.get(i) or hub.account_for(self.offer[i]) for i in self.cleaned_data["people"]}
+        if not self.starter:
+            picked.update(self.current)                # only whoever started it can take someone off
+        return list(picked.values())
 
 
 class DayForm(forms.ModelForm):

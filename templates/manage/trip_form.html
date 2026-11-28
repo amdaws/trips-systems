@@ -28,6 +28,24 @@
     {% endfor %}
   </fieldset>
 
+  {% if planning %}
+  <fieldset class="card card--flat stack" style="--stack: var(--space-xs)">
+    <legend class="small" style="font-weight:600">Planning with</legend>
+    {% if planning.starter %}
+    <p class="small muted">People who plan this trip with you: they see and change everything in it, as you do. Only you can take someone off it or delete the trip; anyone can stop planning it.</p>
+    {% else %}
+    <p class="small">Started by <strong>{{ planning.started }}</strong>{% if planning.already %}, planned with {{ planning.already|join:", " }}{% endif %}. You can add people; only {{ planning.started }} can take someone off.</p>
+    {% endif %}
+    {% if planning.unavailable %}<p class="alert">The Hub's list of people can't be reached just now, so nobody new can be added. Try again in a minute.</p>{% endif %}
+    {% if planning.fields.people.choices %}
+    <div class="cluster">{% for box in planning.people %}<label class="check">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}</div>
+    {% elif not planning.unavailable %}
+    <p class="small muted">{% if planning.starter %}Nobody else has the Trip Planner yet. A Hub admin can give it to people, and they'll be listed here.{% else %}Everyone else with the Trip Planner already plans this trip.{% endif %}</p>
+    {% endif %}
+    {{ planning.people.errors }}
+  </fieldset>
+  {% endif %}
+
   <div class="btn-row"><button class="btn btn--primary" type="submit">{% if creating %}Create trip{% else %}Save settings{% endif %}</button></div>
 </form>
 
@@ -37,7 +55,7 @@
   <div class="stack" style="--stack: var(--space-xs)">
     {% if share.public %}<p><strong>Public page:</strong> <a href="{{ share.public }}" target="_blank" rel="noopener">{{ share.public }}</a></p>{% endif %}
     {% if share.unlisted %}<p><strong>Secret link</strong> (works for Public and Unlisted): <a href="{{ share.unlisted }}" target="_blank" rel="noopener">{{ share.unlisted }}</a></p>{% else %}<p class="muted small">This trip is private. Choose Unlisted or Public above to share it.</p>{% endif %}
-    <p><strong>Private calendar</strong> (full details; subscribe from your phone, keep it to yourself):<br><code class="small" style="word-break: break-all">{{ share.calendar }}</code></p>
+    <p><strong>Private calendar</strong> (full details; subscribe from your phone, keep it to the people planning the trip):<br><code class="small" style="word-break: break-all">{{ share.calendar }}</code></p>
   </div>
   <div class="btn-row">
     <form method="post" action="{% url 'manage:trip_new_link' trip.pk 'share' %}">{% csrf_token %}<button class="btn btn--small" type="submit">Make a new secret link</button></form>
@@ -45,10 +63,20 @@
   </div>
 </section>
 
+{% if heir or not starter %}
+<section class="card stack">
+  <h2 style="font-size: var(--step-1)">Stop planning this trip</h2>
+  <p class="small muted">{% if starter %}The trip stays with the others; {{ heir }} looks after it from then on, and can take people off or delete it.{% else %}The trip stays with {{ started_by }} and the others; it leaves your list. Someone planning it can add you again.{% endif %}</p>
+  <form method="post" action="{% url 'manage:trip_leave' trip.pk %}">{% csrf_token %}<button class="btn" type="submit">Stop planning this trip</button></form>
+</section>
+{% endif %}
+
+{% if starter %}
 <section class="card stack">
   <h2 style="font-size: var(--step-1)">Delete trip</h2>
-  <p class="small muted">Removes the trip with all its days, transport, stays, budget, checklist and documents.</p>
+  <p class="small muted">Removes the trip with all its days, transport, stays, budget, checklist and documents{% if heir %}, for everyone planning it{% endif %}.</p>
   <div><a class="btn btn--danger" href="{% url 'manage:trip_delete' trip.pk %}">Delete this trip…</a></div>
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

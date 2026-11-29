@@ -114,13 +114,43 @@ class LooksTests(TestCase):
         for look in ("original", "new"):
             page = self.get(reverse("manage:dashboard"), look).content.decode()
             with self.subTest(look):
-                head = re.search(r'<script nonce="([^"]+)">try\{var r=document\.documentElement.*?</script>', page, re.S)
+                head = re.search(r'<script nonce="([^"]+)">try\{var d=document\.documentElement.*?</script>', page, re.S)
                 self.assertIsNotNone(head, "the check of this browser's choice, allowed by the page's nonce")
                 self.assertIn('localStorage.getItem("planner:look")', head.group(0))
                 self.assertLess(head.start(), page.index("</head>"))
                 kit = page.index('src="/kit/hub-kit.js"')
                 self.assertIn('data-keys="planner:look|planner:map"', page[kit:page.index("</script>", kit)], "the kit keeps both choices with the account")
                 self.assertLess(kit, head.start(), "the kit first, so the check reads this person's choice")
+
+    def test_the_new_look_comes_in_light_and_dark(self):
+        """Aaron, 29 Nov 2026: the New look is light or dark after the Hub's one choice (System, Light or Dark, kept with the
+        person's account), which the New look's top bar can set too. It is settled before the page draws."""
+        page = self.get(reverse("manage:dashboard"), "new").content.decode()
+        switch = re.search(r'<div class="n-theme" role="group" aria-label="Light or dark" hidden>.*?</div>', page, re.S)
+        self.assertIsNotNone(switch, "System, Light and Dark in the top bar")
+        self.assertEqual(re.findall(r'data-scheme-choice="(\w+)"', switch.group(0)), ["auto", "light", "dark"])
+        self.assertIn(">System<", switch.group(0))
+        head = page[:page.index("</head>")]
+        self.assertIn('setAttribute("data-scheme"', head, "light or dark is settled before the page draws")
+        self.assertLess(head.index('src="/kit/hub-kit.js"'), head.index('setAttribute("data-scheme"'), "after the kit has put the Hub's choice on the page")
+        self.assertNotIn('localStorage.getItem("theme")', head, "in the Hub, its kit keeps the choice")
+        css = open(finders.find("css/n.css"), encoding="utf-8").read()
+        self.assertIn(':root[data-scheme="light"]', css)
+        self.assertIn("color-scheme: light", css)
+        theme = open(finders.find("js/theme.js"), encoding="utf-8").read()
+        self.assertIn("kit.setTheme(theme)", theme, "in the Hub the switch sets the Hub's own choice")
+        self.assertNotIn("is always dark", theme)
+        self.assertIn("THEMES.paper", open(finders.find("js/map-style.js"), encoding="utf-8").read(), "the Minimal map has a light New look style")
+        original = self.get(reverse("manage:dashboard"), "original").content.decode()
+        self.assertNotIn('class="n-theme"', original, "the Original look is as it was")
+
+    @override_settings(HUB_MODE=False)
+    def test_outside_the_hub_the_new_look_keeps_light_or_dark_in_the_browser(self):
+        page = self.get(reverse("core:home"), "new", signed_in=False).content.decode()
+        head = page[:page.index("</head>")]
+        self.assertNotIn("/kit/hub-kit.js", head)
+        self.assertLess(head.index('localStorage.getItem("theme")'), head.index('setAttribute("data-scheme"'), "the browser's choice first, then what it comes to")
+        self.assertIn('data-scheme-choice="light"', page)
 
     def test_the_new_looks_files_are_there_and_its_styles_are_its_own(self):
         css = open(finders.find("css/n.css"), encoding="utf-8").read()

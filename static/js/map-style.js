@@ -27,7 +27,10 @@
     dark: { land: "#1c1c1e", water: "#121316", green: "#1e211f", building: "#262628", road: "#2d2d30", roadMinor: "#252527", roadCase: "#1c1c1e",
       border: "#4a4a50", borderFaint: "#323236", label: "#8c8c93", labelFaint: "#66666d", labelWater: "#4e5560", halo: "#1c1c1e", country: "#a5a5ad" },
     noir: { land: "#16161b", water: "#060608", green: "#18191c", building: "#1e1e23", road: "#2a2a32", roadMinor: "#202026", roadCase: "#16161b",
-      border: "#5a2e36", borderFaint: "#2e2024", label: "#8a8a94", labelFaint: "#5f5f69", labelWater: "#3d3d48", halo: "#101013", country: "#b9b9c2" }
+      border: "#5a2e36", borderFaint: "#2e2024", label: "#8a8a94", labelFaint: "#5f5f69", labelWater: "#3d3d48", halo: "#101013", country: "#b9b9c2" },
+    // The New look by day: warm paper, borders drawn in a faint red.
+    paper: { land: "#f4f1ef", water: "#d8e0e6", green: "#e8ebe3", building: "#e8e3e1", road: "#ffffff", roadMinor: "#fbfaf9", roadCase: "#ddd6d4",
+      border: "#d59ba4", borderFaint: "#e9d6d9", label: "#6b6e76", labelFaint: "#9a9ea6", labelWater: "#8399ab", halo: "#f4f1ef", country: "#573e46" }
   };
   var LINE = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
   var POLY = ["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false];
@@ -104,8 +107,8 @@
   }
 
   function theme() {
-    if (root.getAttribute("data-look") === "new") return THEMES.noir;
     var dark = window.siteTheme ? window.siteTheme.isDark() : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    if (root.getAttribute("data-look") === "new") return dark ? THEMES.noir : THEMES.paper;
     return dark ? THEMES.dark : THEMES.light;
   }
 

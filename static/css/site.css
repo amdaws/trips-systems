@@ -1004,6 +1004,10 @@ small,
   position: relative;
 }
 
+.field {
+  min-inline-size: 0;   /* a wide box (a date and time) stays in its column instead of running into the next */
+}
+
 .field--wide {
   grid-column: 1 / -1;
 }
@@ -1249,6 +1253,8 @@ table.table {
   font-size: var(--step-2);
   line-height: 1.1;
 }
+
+.kpi > span { display: block; }   /* one line each, e.g. the Budget's "Paid by" figures */
 
 .list-plain {
   margin: 0;
@@ -3361,3 +3367,69 @@ a.segmented__item { color: var(--text); text-decoration: none; }
 .journey-card__route .badge,
 .journey-detail .badge { vertical-align: 0.1em; }
 .booking-note { margin: 0; }
+
+/* ---------- The look switch in the header: Original or New (js/look.js; the New look is css/look-new.css) ---------- */
+
+.look-switch {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.look-switch[hidden] { display: none; }
+
+.look-switch__option {
+  min-block-size: 1.75rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.look-switch__option:hover { color: var(--text); }
+.look-switch__option[aria-pressed="true"] { color: var(--text); }
+
+.look-switch__thumb {   /* slides under the look in use */
+  position: absolute;
+  z-index: -1;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  inline-size: calc(50% - 2px);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1), background 0.25s ease;
+}
+
+[data-look="new"] .look-switch {
+  border-color: var(--glass-border);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+
+[data-look="new"] .look-switch__thumb {
+  transform: translateX(100%);
+  background: var(--accent-gradient);
+  box-shadow: var(--accent-glow);
+}
+
+[data-look="new"] .look-switch__option[aria-pressed="true"] { color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .look-switch__thumb { transition: none; }
+}
+
+/* Switching looks: a quick cross-fade where the browser can (js/look.js) */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.28s; }

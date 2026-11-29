@@ -77,6 +77,7 @@
         <ul>
           <li><strong>Cloudflare</strong> sits in front of the site to protect it and make it faster, so every request passes through Cloudflare's worldwide network, which sees your IP address and request. If Cloudflare needs to check you're not a bot, it may set a security cookie of its own. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
           <li><strong>Map images</strong> load straight from <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'s tile servers, and on trip maps from <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>. Like any website, those servers see your IP address and which part of the map you're looking at. See the <a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation's privacy policy</a>.</li>
+          <li><strong>The Minimal map style</strong>, if you pick it on a map, loads the same OpenStreetMap data from <a href="https://openfreemap.org/">OpenFreeMap</a>'s servers instead, which likewise see your IP address and which part of the map you're looking at.</li>
           <li><strong>Hosting:</strong> the site and its logs are kept on a server in Sydney, Australia (Amazon Web Services).</li>
         </ul>
         <p>Links to other websites, such as booking sites and transport operators, take you to sites with their own privacy policies.</p>
@@ -166,6 +167,9 @@
         <dl class="legal__credits">
           <dt>Maps, places, roads and footpaths</dt>
           <dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the Open Database Licence (ODbL). Map images come from the OpenStreetMap Foundation's tile servers. Road and footpath data comes through the <a href="https://overpass-api.de/">Overpass API</a> and <a href="https://download.bbbike.org/osm/">BBBike</a> extracts.</dd>
+
+          <dt>The Minimal map style</dt>
+          <dd>OpenStreetMap data as vector tiles from <a href="https://openfreemap.org/">OpenFreeMap</a>, in the <a href="https://openmaptiles.org/">OpenMapTiles</a> schema, drawn with <a href="https://maplibre.org/">MapLibre GL JS</a> (BSD 3-Clause licence) and maplibre-gl-leaflet (ISC licence).</dd>
 
           <dt>Railway map overlay</dt>
           <dd><a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC BY-SA), built on OpenStreetMap data.</dd>

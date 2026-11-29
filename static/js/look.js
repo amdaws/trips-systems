@@ -26,6 +26,7 @@
     else root.removeAttribute("data-look");
     mark();
     document.dispatchEvent(new CustomEvent("themechange", { detail: { dark: window.siteTheme ? window.siteTheme.isDark() : false } }));
+    window.dispatchEvent(new Event("resize"));   // the itinerary's layout differs between the looks: maps measure themselves again
   }
 
   function use(look, save) {
@@ -41,6 +42,27 @@
     if (save && !still && document.startViewTransition) document.startViewTransition(function () { paint(look); });
     else paint(look);
   }
+
+  // The Hub's Animations choice (its corner menu): Off keeps the New look still (css/look-new.css, [data-motion]).
+  if (window.HubKit && window.HubKit.onMotion) window.HubKit.onMotion(function (motion) { root.setAttribute("data-motion", motion); });
+
+  // In the New look, a soft light follows the pointer across a card (--mx, --my in css/look-new.css).
+  var lit = null, frame = 0, at = null;
+  document.addEventListener("pointermove", function (event) {
+    if (event.pointerType !== "mouse" || current() !== "new") return;
+    at = event;
+    if (frame) return;
+    frame = requestAnimationFrame(function () {
+      frame = 0;
+      var card = at.target.closest && at.target.closest(".card");
+      if (lit && lit !== card) { lit.style.removeProperty("--mx"); lit.style.removeProperty("--my"); }
+      lit = card;
+      if (!card) return;
+      var box = card.getBoundingClientRect();
+      card.style.setProperty("--mx", (at.clientX - box.left).toFixed(0) + "px");
+      card.style.setProperty("--my", (at.clientY - box.top).toFixed(0) + "px");
+    });
+  }, { passive: true });
 
   window.addEventListener("storage", function (event) {   // another tab, or the Hub's copy from another device
     if (event.key === null || /(^|:)planner:look$/.test(event.key)) {

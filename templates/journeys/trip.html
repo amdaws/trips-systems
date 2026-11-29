@@ -32,7 +32,7 @@
 {% endif %}
 
 <div class="container container--app trip-split" data-trip-page>
-  <section class="days-panel" aria-labelledby="days-title">
+  <section class="days-panel" aria-labelledby="days-title" data-map-overlay>
     <h2 id="days-title" class="visually-hidden">Travel days</h2>
     <div class="days-panel__bar">
       <div class="filters" role="group" aria-label="Show">
@@ -94,17 +94,18 @@
       </div>
       {% include "journeys/_legend.html" %}
     </div>
-    <aside class="journey-panel" id="journey-panel" aria-label="Journey details" hidden>
+    <aside class="journey-panel" id="journey-panel" aria-label="Journey details" data-map-overlay hidden>
       {% for leg in journeys %}{% include "journeys/_journey_detail.html" %}{% endfor %}
     </aside>
   </section>
 </div>
 {% endblock %}
 
-{% block footer_extra %}<p>Maps: © OpenStreetMap contributors, OpenRailwayMap{% if "flown" in track_sources %} · Flight tracks: <a href="https://www.flightradar24.com/">Flightradar24</a>{% endif %}{% if "adsb" in track_sources or "live" in track_sources %} · Flight tracks: <a href="https://adsb.lol/">adsb.lol</a> (ODbL){% endif %} · Metro routes: <a href="https://www.metroman.cn/en/maps">MetroMan</a>{% if timetable_credits %} · Timetables: {{ timetable_credits }} (CC BY 4.0){% endif %} · Weather: <a href="https://open-meteo.com/">Open-Meteo.com</a></p>{% endblock %}
+{% block footer_extra %}<p>Maps: © OpenStreetMap contributors, OpenRailwayMap, OpenFreeMap (Minimal style){% if "flown" in track_sources %} · Flight tracks: <a href="https://www.flightradar24.com/">Flightradar24</a>{% endif %}{% if "adsb" in track_sources or "live" in track_sources %} · Flight tracks: <a href="https://adsb.lol/">adsb.lol</a> (ODbL){% endif %} · Metro routes: <a href="https://www.metroman.cn/en/maps">MetroMan</a>{% if timetable_credits %} · Timetables: {{ timetable_credits }} (CC BY 4.0){% endif %} · Weather: <a href="https://open-meteo.com/">Open-Meteo.com</a></p>{% endblock %}
 
 {% block scripts %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-style.js' %}" data-maplibre="{% static 'vendor/maplibre/maplibre-gl.js' %}" data-plugin="{% static 'vendor/maplibre/leaflet-maplibre-gl.js' %}" data-css="{% static 'vendor/maplibre/maplibre-gl.css' %}"></script>
 <script src="{% static 'js/trip-map.js' %}"></script>
 <script src="{% static 'js/trip-page.js' %}"></script>
 {% endblock %}

@@ -116,12 +116,28 @@
   map.on("focus click", function () { map.scrollWheelZoom.enable(); });
   L.control.zoom({ position: "topright" }).addTo(map);
 
-  // OpenStreetMap's standard tiles, turned light grey by CSS (.basemap) so the coloured routes stand out.
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  // OpenStreetMap's standard tiles, turned light grey by CSS (.basemap) so the coloured routes stand out; or the same
+  // data in the Minimal style, when that is picked on the map (js/map-style.js).
+  var standardTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     className: "basemap",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  });
+  if (window.mapStyle) window.mapStyle.attach(map, standardTiles);
+  else standardTiles.addTo(map);
+
+  // Room around what is shown, and more on a side where a panel floats over the map (the New look's itinerary).
+  function framing(pad) {
+    var box = el.getBoundingClientRect(), left = 0, right = 0;
+    document.querySelectorAll("[data-map-overlay]").forEach(function (panel) {
+      if (panel.hidden) return;
+      var r = panel.getBoundingClientRect();   // beside the map (the Original look, phones) it does not overlap, so it counts for nothing
+      if (!r.width || r.bottom < box.top || r.top > box.bottom) return;
+      if (r.left <= box.left + 40 && r.right > box.left) left = Math.max(left, r.right - box.left);
+      else if (r.right >= box.right - 40 && r.left < box.right) right = Math.max(right, box.right - r.left);
+    });
+    return { paddingTopLeft: [pad + left, pad], paddingBottomRight: [pad + right, pad] };
+  }
 
   var railways = L.tileLayer("https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png", {
     subdomains: "abc",
@@ -155,7 +171,7 @@
   }
 
   function fitTo(points, maxZoom) {
-    if (points.length) map.flyToBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: maxZoom || 11, duration: 0.6 });
+    if (points.length) map.flyToBounds(L.latLngBounds(points), L.extend(framing(40), { maxZoom: maxZoom || 11, duration: 0.6 }));
   }
 
   function dayPoints(day) {
@@ -313,7 +329,7 @@
         button.style.fontSize = "16px";
         L.DomEvent.on(button, "click", function (event) {
           L.DomEvent.preventDefault(event);
-          map.flyToBounds(L.latLngBounds(allPoints), { padding: [24, 24], duration: 0.6 });
+          map.flyToBounds(L.latLngBounds(allPoints), L.extend(framing(24), { duration: 0.6 }));
         });
         return bar;
       }
@@ -322,7 +338,7 @@
 
     var start = focusPoints(data.stops.map(function (s) { return [s.lat, s.lon]; })
       .concat((data.stays || []).filter(function (s) { return s.index && s.lat != null; }).map(function (s) { return [s.lat, s.lon]; })), allPoints);
-    if (start.length) map.fitBounds(L.latLngBounds(start), { padding: [24, 24] });
+    if (start.length) map.fitBounds(L.latLngBounds(start), framing(24));
     else map.setView([20, 110], 3);
     drawn = true;
     restyle();
@@ -409,7 +425,7 @@
     if (!parts.length) return;
     var rect = el.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > window.innerHeight) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    map.flyToBounds(L.latLngBounds(everything), { padding: [40, 40], maxZoom: 15, duration: 0.6 });
+    map.flyToBounds(L.latLngBounds(everything), L.extend(framing(40), { maxZoom: 15, duration: 0.6 }));
     if (reduceMotion) return;
 
     var dot = L.circleMarker(parts[0].path[0], { radius: 7, color: "#fff", weight: 3, fillColor: parts[0].tint, fillOpacity: 1, interactive: false });

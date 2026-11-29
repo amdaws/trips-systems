@@ -19,14 +19,15 @@
   }
 
   function isDark() {
+    if (root.getAttribute("data-look") === "new") return true;   // the New look (css/look-new.css) is always dark
     var theme = chosen();
     return theme === "auto" ? deviceDark.matches : theme === "dark";
   }
 
   function paintBrowserBar() {
-    var theme = chosen();
+    var theme = chosen(), noir = root.getAttribute("data-look") === "new";
     metas.forEach(function (meta) {
-      meta.setAttribute("content", theme === "auto" ? meta.dataset.auto : theme === "dark" ? "#292929" : "#ffffff");
+      meta.setAttribute("content", noir ? "#08080a" : theme === "auto" ? meta.dataset.auto : theme === "dark" ? "#292929" : "#ffffff");
     });
   }
 
@@ -54,6 +55,8 @@
     paintBrowserBar();
     document.dispatchEvent(new CustomEvent("themechange", { detail: { dark: isDark() } }));
   });
+
+  document.addEventListener("themechange", paintBrowserBar);   // also when the look changes (js/look.js)
 
   if (!button) return;
   function label() { button.setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); }

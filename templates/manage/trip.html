@@ -39,5 +39,6 @@
 
 {% block manage_scripts %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-style.js' %}" data-maplibre="{% static 'vendor/maplibre/maplibre-gl.js' %}" data-plugin="{% static 'vendor/maplibre/leaflet-maplibre-gl.js' %}" data-css="{% static 'vendor/maplibre/maplibre-gl.css' %}"></script>
 <script src="{% static 'js/trip-map.js' %}"></script>
 {% endblock %}

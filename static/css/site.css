@@ -1008,6 +1008,12 @@ small,
   min-inline-size: 0;   /* a wide box (a date and time) stays in its column instead of running into the next */
 }
 
+.field input,
+.field select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .field--wide {
   grid-column: 1 / -1;
 }
@@ -3433,3 +3439,51 @@ a.segmented__item { color: var(--text); text-decoration: none; }
 /* Switching looks: a quick cross-fade where the browser can (js/look.js) */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 0.28s; }
+
+/* ---------- Map style: Standard or Minimal (js/map-style.js), top right of every map ---------- */
+
+.leaflet-bar.map-style {
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+}
+
+.map-style__option {
+  min-block-size: 1.9rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-style__option:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.map-style__option[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-text); }
+.map-style__option:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* While the Minimal style loads, the map shimmers instead of standing empty. */
+.map--loading::after {
+  content: "";
+  position: absolute;
+  z-index: 300;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent 70%) 0 0 / 200% 100%;
+  animation: map-loading 1.2s linear infinite;
+}
+
+@keyframes map-loading { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) { .map--loading::after { animation: none; } }
+
+/* Narrow maps: "Whole trip / This day" moves to the foot of the map, clear of the map style switch (the key is hidden there). */
+@media (max-width: 40rem) {
+  .map-card__scope {
+    inset-block-start: auto;
+    inset-block-end: var(--space-xs);
+  }
+}

@@ -128,11 +128,13 @@
 
   var map = L.map("journey-map", { zoomControl: false, zoomSnap: 0.5 });
   L.control.zoom({ position: "topright" }).addTo(map);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  var standardTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     className: "basemap",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  });
+  if (window.mapStyle) window.mapStyle.attach(map, standardTiles);   // Standard or Minimal (js/map-style.js)
+  else standardTiles.addTo(map);
   var layers = { city: L.layerGroup().addTo(map), world: L.layerGroup() };
   var worldLayers = { trains: L.layerGroup().addTo(layers.world), flights: L.layerGroup() };
   var WORLD_VIEWS = { trains: [[32, 110], 4], flights: [[5, 125], 2.5] };

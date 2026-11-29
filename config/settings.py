@@ -232,15 +232,19 @@ if not DEBUG:
 SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 
 # Content-Security-Policy: only this site's own scripts (plus the head's theme script, by nonce),
-# map tiles from OpenStreetMap and OpenRailwayMap, and nothing framing the site. Enforced when
+# map tiles from OpenStreetMap, OpenRailwayMap and OpenFreeMap, and nothing framing the site. Enforced when
 # DJANGO_CSP_ENFORCE is set (live since 15 Nov 2026); otherwise report-only. Either way browsers
 # report what it blocks (or would block) to /csp-report/, logged as warnings.
 CONTENT_SECURITY_POLICY = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE],
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
-    "img-src": [CSP.SELF, "data:", "https://tile.openstreetmap.org", "https://*.tiles.openrailwaymap.org"],
-    "connect-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tiles.openrailwaymap.org", "https://tiles.openfreemap.org"],
+    # The Minimal map style (js/map-style.js): OpenStreetMap data as vector tiles from OpenFreeMap, drawn by MapLibre
+    # in a worker it starts from a blob, as the Hub's own map apps do.
+    "connect-src": [CSP.SELF, "https://tiles.openfreemap.org"],
+    "worker-src": [CSP.SELF, "blob:"],
+    "child-src": [CSP.SELF, "blob:"],
     "font-src": [CSP.SELF],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],

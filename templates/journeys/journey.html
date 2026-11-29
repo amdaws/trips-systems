@@ -183,5 +183,6 @@
 {{ cities|json_script:"journey-cities" }}
 {% if trips is not None %}{{ trips|json_script:"journey-trips" }}{% endif %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-style.js' %}" data-maplibre="{% static 'vendor/maplibre/maplibre-gl.js' %}" data-plugin="{% static 'vendor/maplibre/leaflet-maplibre-gl.js' %}" data-css="{% static 'vendor/maplibre/maplibre-gl.css' %}"></script>
 <script src="{% static 'js/journey.js' %}"></script>
 {% endblock %}

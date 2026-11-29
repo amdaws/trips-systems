@@ -939,64 +939,18 @@
   backdrop-filter: blur(22px);
 }
 
-/* Wide screens: the map fills the width; the days float over its left side and a journey's details over its right. */
-@media (min-width: 70rem) {
-  [data-look="new"] .trip-split {
-    --panel-height: clamp(36rem, calc(100vh - 9rem), 58rem);
-    display: grid;
-    grid-template: var(--panel-height) / minmax(0, 1fr);
-  }
-
-  [data-look="new"] .trip-split > .map-card,
-  [data-look="new"] .trip-split > .days-panel {
-    grid-area: 1 / 1;
-  }
-
-  [data-look="new"] .trip-split > .map-card {
-    block-size: auto;
-  }
-
-  [data-look="new"] .trip-split > .days-panel {
-    z-index: 1001;
-    justify-self: start;
-    inline-size: 25rem;
-    max-inline-size: none;
-    block-size: auto;
-    margin: 0.875rem;
-    box-shadow: 0 24px 70px -24px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.05);
-  }
-
-  [data-look="new"] .trip-split .map-card__scope,
-  [data-look="new"] .trip-split .map-card .legend {
-    inset-inline-start: 27.25rem;
-  }
-
-  [data-look="new"] .trip-split .map-card .legend {
-    max-inline-size: calc(100% - 37rem);
-  }
-
-  [data-look="new"] .trip-split .journey-panel {
-    position: absolute;
-    z-index: 1001;
-    inset-block: 0.875rem;
-    inset-inline-end: 0.875rem;
-    inline-size: 24rem;
-    max-inline-size: none;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-l);
-    box-shadow: 0 24px 70px -24px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.05);
-    animation: nl-slide-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  }
-
-  [data-look="new"] .trip-split .map-card:has(.journey-panel:not([hidden])) .leaflet-right {
-    inset-inline-end: 25.25rem;
-  }
-}
-
 /* ---------- The map itself ---------- */
 
 [data-look="new"] .basemap {   /* Standard: OpenStreetMap's tiles, turned near-black */
   filter: grayscale(1) invert(1) brightness(0.72) contrast(0.95);
+}
+
+/* Darkened tiles show hairline seams between them at in-between zooms: Leaflet's own fix (tiles adding up where they
+   meet) turns dark under the filter. Instead each tile overlaps the next by half a pixel, drawn normally. */
+[data-look="new"] .basemap .leaflet-tile {
+  width: 256.5px !important;
+  height: 256.5px !important;
+  mix-blend-mode: normal;
 }
 
 [data-look="new"] .leaflet-container {
@@ -1125,6 +1079,255 @@
 @media (min-width: 56rem) {
   [data-look="new"] .leaflet-overlay-pane svg {
     filter: url(#route-glow);
+  }
+}
+
+/* ---------- Pages with a map: the map under the whole page, everything else floating over it ----------
+ * body.map-page (the trip's Itinerary, Stays and Activities, a trip in the planner, the journey planner).
+ * The map is .map-stage; the panels are .map-rail (and the trip's header). Their wrappers step aside
+ * (display: contents) so the panels line up in one column. The map's own controls, a journey's details and the
+ * framing of routes (js/map-style.js, [data-map-overlay]) keep clear of the panels.
+ * - Wide screens: the map is fixed under the page; the panels are a column down the left that scrolls with the page.
+ * - Phones: the map comes first and stays put at the top; the panels slide up over it as a sheet. */
+
+[data-look="new"] .map-card.look-new-only { display: flex; }
+
+[data-look="new"] body.map-page :is(main > .container:not(.map-rail), .section, .trip-split, .trip-layout, .journey) {
+  display: contents;
+}
+
+[data-look="new"] body.map-page .map-stage {
+  z-index: 0;
+  inline-size: auto;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--map-sea);
+  box-shadow: none;
+}
+
+[data-look="new"] body.map-page .map-stage .map {
+  position: absolute;
+  inset: 0;
+  block-size: auto;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+[data-look="new"] body.map-page :is(.trip-header, .map-rail) {
+  position: relative;
+  z-index: 2;
+  max-inline-size: none;
+  margin-block: 0 0.75rem;
+  animation: nl-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+[data-look="new"] body.map-page .trip-header { z-index: 3; }   /* its pop-outs (stops, updates) open over the panels below */
+
+/* The panels: glass cards (a grid of cards, the messages and the stays/activities lists hold their own). */
+[data-look="new"] body.map-page :is(.trip-header, .map-rail:not(.grid, .messages, .days-panel, .page-body), .page-intro, .stay-card, .activity-day) {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-l);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 20px 60px -24px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+[data-look="new"] body.map-page .trip-header .container { inline-size: auto; margin: 0; }
+[data-look="new"] body.map-page .trip-header__title { font-size: clamp(2rem, 1.5rem + 1.5vw, 2.9rem) !important; }
+[data-look="new"] body.map-page .trip-header__row { margin-block-start: var(--space-2xs); }
+[data-look="new"] body.map-page .command-bar { margin-inline-start: -0.5rem; }
+[data-look="new"] body.map-page .tablist { margin-block-start: var(--space-s); padding-block-end: 0; }
+[data-look="new"] body.map-page .manage-head { padding-block-start: 1.1rem; }
+[data-look="new"] body.map-page .manage-head h1 { font-size: clamp(2rem, 1.5rem + 1.5vw, 2.9rem) !important; }
+[data-look="new"] body.map-page .manage-head::before,
+[data-look="new"] body.map-page .trip-header::before { content: none; }
+[data-look="new"] body.map-page .manage-head .toolbar { align-items: flex-start; }
+[data-look="new"] body.map-page .tabs { inline-size: auto; flex-wrap: wrap; border-radius: 1.1rem; }
+[data-look="new"] body.map-page .countdown.map-rail,
+[data-look="new"] body.map-page .map-rail > .countdown { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-look="new"] body.map-page .countdown__unit { min-inline-size: 3.2rem; }
+[data-look="new"] body.map-page .countdown__unit strong { font-size: 1.45rem; }
+[data-look="new"] body.map-page .kpis { --grid-min: 9.5rem; gap: 0.75rem; }
+[data-look="new"] body.map-page .kpi { padding: 1rem 1.1rem; background: var(--glass-strong); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+[data-look="new"] body.map-page .kpi strong { font-size: var(--step-2); }
+[data-look="new"] body.map-page .page-body { gap: 0.75rem; padding: 0; }
+[data-look="new"] body.map-page .page-intro { max-inline-size: none; color: var(--text-2); }
+[data-look="new"] body.map-page .card-grid { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+[data-look="new"] body.map-page .activity-days { gap: 0.75rem; max-inline-size: none; }
+[data-look="new"] body.map-page .journey__panel { align-content: start; }
+
+/* A stay's or a day's card shows its city on the map when clicked (js/trip-map.js). */
+[data-look="new"] body.map-page [data-map-focus] {
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+[data-look="new"] body.map-page [data-map-focus]:hover {
+  border-color: rgb(255 255 255 / 0.2);
+  transform: translateX(3px);
+}
+
+[data-look="new"] body.map-page [data-map-focus].is-on-map {
+  border-color: rgb(255 59 78 / 0.6);
+  box-shadow: 0 0 32px -10px rgb(255 59 78 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* The days in one column with the page, the filters staying in view under the header. */
+[data-look="new"] body.map-page .days-panel {
+  flex: none;
+  max-inline-size: none;
+  block-size: auto;
+  overflow: visible;
+}
+
+[data-look="new"] body.map-page .days { overflow: visible; }
+
+[data-look="new"] body.map-page .days-panel__bar {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: var(--header-room);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+/* What floats on the map itself: "Whole trip / This day", the key and the planner's key, in glass. */
+[data-look="new"] body.map-page .map-stage > .legend {
+  position: absolute;
+  z-index: 1000;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.9rem;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-8);
+}
+
+[data-look="new"] body.map-page .site-footer { position: relative; z-index: 2; border: 0; padding-block: 0 1rem; }
+
+[data-look="new"] body.map-page .site-footer__inner {
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-l);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+[data-look="new"] body.map-page .site-footer__inner::before { content: none; }
+
+@media (min-width: 48rem) {
+  [data-look="new"] body.map-page {
+    --rail: clamp(21rem, 31vw, 28rem);
+    --rail-edge: 1rem;
+    --beside-rail: calc(var(--rail) + 2 * var(--rail-edge));
+  }
+
+  [data-look="new"] body.map-page .site-header__inner {
+    inline-size: auto;
+    margin-inline: var(--rail-edge);
+  }
+
+  [data-look="new"] body.map-page .map-stage {
+    position: fixed;
+    inset: 0;
+    block-size: auto;
+    animation: nl-fade 0.8s ease backwards;
+  }
+
+  [data-look="new"] body.map-page :is(.trip-header, .map-rail),
+  [data-look="new"] body.map-page .site-footer__inner {
+    inline-size: var(--rail);
+    margin-inline: var(--rail-edge) auto;
+  }
+
+  [data-look="new"] body.map-page main { padding-block-end: 0.25rem; }
+
+  /* The map's own buttons sit below the header and beside the panels. */
+  [data-look="new"] body.map-page .map-stage .leaflet-top { top: calc(var(--header-room) - 0.6rem); }
+  [data-look="new"] body.map-page .map-stage .map-card__scope { inset-block-start: calc(var(--header-room) + 0.05rem); inset-inline-start: var(--beside-rail); }
+  [data-look="new"] body.map-page .map-stage .legend { inset-block-end: var(--rail-edge); inset-inline-start: var(--beside-rail); max-inline-size: calc(100% - var(--beside-rail) - 12rem); }
+}
+
+/* A journey's details float over the map's right side; the map's buttons move out of their way. */
+@media (min-width: 56.0625rem) {
+  [data-look="new"] body.map-page .map-stage .journey-panel {
+    position: absolute;
+    z-index: 1001;
+    inset-block: calc(var(--header-room) - 0.25rem) var(--rail-edge);
+    inset-inline-end: var(--rail-edge);
+    inline-size: 24rem;
+    max-inline-size: none;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-l);
+    box-shadow: 0 24px 70px -24px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.05);
+    animation: nl-slide-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  [data-look="new"] body.map-page .map-stage:has(.journey-panel:not([hidden])) .leaflet-right {
+    inset-inline-end: calc(24rem + var(--rail-edge));
+  }
+}
+
+/* Narrower: a journey's details are the sheet at the foot of the screen, over everything while open. */
+@media (max-width: 56rem) {
+  [data-look="new"] body.map-page .map-stage:has(.journey-panel:not([hidden])) { z-index: 1200; }
+}
+
+@media (max-width: 47.99rem) {
+  [data-look="new"] body.map-page main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  [data-look="new"] body.map-page .map-stage {
+    order: -1;
+    position: sticky;
+    inset-block-start: 0;
+    flex: none;
+    block-size: 62svh;
+    min-block-size: 20rem;
+    margin-block-end: -1.75rem;   /* the first panel overlaps the map's foot, like a sheet */
+  }
+
+  [data-look="new"] body.map-page :is(.trip-header, .map-rail) {
+    margin-inline: 0.5rem;
+  }
+
+  [data-look="new"] body.map-page .site-footer__inner { margin-inline: 0.5rem; }
+
+  [data-look="new"] body.map-page .map-stage .map-card__scope {
+    inset-block-end: 2.5rem;
+    inset-inline-start: 0.75rem;
+  }
+
+  [data-look="new"] body.map-page .map-stage > .legend { display: none; }   /* as on the trip page: no room for the key */
+
+  [data-look="new"] body.map-page .map-stage .leaflet-bottom { bottom: 1.75rem; }
+
+  [data-look="new"] body.map-page main > :is(.trip-header, .map-rail):first-of-type::after,
+  [data-look="new"] body.map-page .manage-head::after,
+  [data-look="new"] body.map-page .journey__panel::after {   /* the sheet's handle */
+    content: "";
+    position: absolute;
+    inset-block-start: 0.45rem;
+    inset-inline-start: 50%;
+    inline-size: 2.5rem;
+    block-size: 4px;
+    margin-inline-start: -1.25rem;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.22);
   }
 }
 

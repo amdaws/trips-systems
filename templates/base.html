@@ -15,10 +15,10 @@
   <link rel="stylesheet" href="{% static 'css/look-new.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">{# map-page: the New look puts the map under the whole page, the rest floating over it (css/look-new.css) #}
   <svg class="visually-hidden" aria-hidden="true" focusable="false" width="0" height="0"><filter id="route-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>{# the New look's glow along map routes (css/look-new.css) #}
   <header class="site-header">
-    <div class="container {% block header_width %}{% endblock %} site-header__inner">
+    <div class="container {% block header_width %}{% endblock %} site-header__inner" data-map-overlay>
       <a class="brand" href="{% url 'core:home' %}"><span class="brand__mark" aria-hidden="true"></span>{{ site.name }}</a>
       {% with current=request.resolver_match.view_name %}
       <nav aria-label="Main">

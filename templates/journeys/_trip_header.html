@@ -1,6 +1,6 @@
 {# The header of a trip's pages: title, dates, the trip at a glance, Share and Calendar, and the page tabs. #}
 {% load aest_time %}
-<section class="trip-header">
+<section class="trip-header" data-map-overlay>
   <div class="container container--app">
     <nav aria-label="Breadcrumb" class="crumbs"><a href="{% url 'core:home' %}">Trips</a> <span aria-hidden="true">›</span> <span>{{ trip.title }}</span></nav>
     <div class="trip-header__row">

@@ -235,5 +235,25 @@
     if (now !== wanted) { wanted = now; maps.forEach(show); }
   });
 
-  window.mapStyle = { attach: attach, current: function () { return wanted; } };
+  // Room around what a map shows: pad on every side, and more where something floats over the map (the New look's
+  // header, and its panels over a full-page map: [data-map-overlay]). A wide band at the top or foot pads that edge;
+  // a panel along the left or right pads that side. Beside the map (the Original look, phones) nothing overlaps.
+  function frame(map, pad) {
+    var box = map.getContainer().getBoundingClientRect(), edge = { top: 0, right: 0, bottom: 0, left: 0 };
+    document.querySelectorAll("[data-map-overlay]").forEach(function (panel) {
+      if (panel.hidden || panel.closest("[hidden]")) return;
+      var r = panel.getBoundingClientRect();
+      var top = Math.max(r.top, box.top), bottom = Math.min(r.bottom, box.bottom), left = Math.max(r.left, box.left), right = Math.min(r.right, box.right);
+      if (!r.width || bottom <= top || right <= left) return;   // not over the map
+      if (right - left > box.width * 0.6) {
+        if (top <= box.top + 40) edge.top = Math.max(edge.top, bottom - box.top);
+        else if (bottom >= box.bottom - 40) edge.bottom = Math.max(edge.bottom, box.bottom - top);
+      } else if (left <= box.left + 40) edge.left = Math.max(edge.left, right - box.left);
+      else if (right >= box.right - 40) edge.right = Math.max(edge.right, box.right - left);
+    });
+    var room = function (n) { return Math.min(n, box.width * 0.7); };
+    return { paddingTopLeft: [pad + room(edge.left), pad + edge.top], paddingBottomRight: [pad + room(edge.right), pad + edge.bottom] };
+  }
+
+  window.mapStyle = { attach: attach, frame: frame, current: function () { return wanted; } };
 })();

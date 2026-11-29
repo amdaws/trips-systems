@@ -18,6 +18,17 @@ from journeys.models import Trip
 from .test_hub import KEY, hub
 
 
+def top_level(rule):
+    """The selectors in a rule's selector list: split at its commas, not those inside :is(...) or :not(...)."""
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(rule):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if c == "," and depth == 0:
+            parts.append(rule[start:i])
+            start = i + 1
+    return parts + [rule[start:]]
+
+
 @override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY)
 class LookSwitchTests(TestCase):
     def setUp(self):
@@ -68,7 +79,7 @@ class LookSwitchTests(TestCase):
         selectors = [m.group(1).strip() for m in re.finditer(r"([^{};]+)\{", rules) if not m.group(1).strip().startswith("@")]
         self.assertGreater(len(selectors), 50)
         for rule in selectors:
-            for selector in rule.split(","):
+            for selector in top_level(rule):
                 self.assertIn('[data-look="new"]', selector, f"every rule is for the New look only: {selector.strip()!r}")
 
 
@@ -117,3 +128,46 @@ class MapStyleTests(TestCase):
         self.assertIn("OpenFreeMap", page)
         self.assertIn("MapLibre", page)
 
+
+
+@override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY)
+class MapPageTests(TestCase):
+    """Pages with a map: in the New look the map lies under the whole page with everything else floating over it
+    (Aaron, 29 Nov 2026). The trip's Stays and Activities pages get the trip's map too, in the New look only."""
+
+    def setUp(self):
+        patcher = mock.patch("core.hub.people", return_value=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        from journeys.models import Place, Stay
+        ann = get_user_model().objects.create(username="hub-1", email="ann@example.test")
+        self.trip = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9),
+                                        owner=ann, visibility=Trip.Visibility.PUBLIC)
+        self.guilin = Place.objects.create(name="Guilin", lat=25.27361, lon=110.29, kind=Place.Kind.CITY) if hasattr(Place, "Kind") and hasattr(Place.Kind, "CITY") else Place.objects.create(name="Guilin", lat=25.27361, lon=110.29)
+        Stay.objects.create(trip=self.trip, label="Hotel", city=self.guilin, check_in_date=date(2027, 5, 2), check_out_date=date(2027, 5, 4), is_public=True)
+
+    def get(self, name, *args, headers=None):
+        return self.client.get(reverse(name, args=args), headers=headers or {}).content.decode()
+
+    def test_the_map_pages_say_so_and_mark_the_map_and_its_panels(self):
+        for name, page in (("itinerary", self.get("journeys:trip", self.trip.slug)),
+                           ("stays", self.get("journeys:stays", self.trip.slug)),
+                           ("activities", self.get("journeys:activities", self.trip.slug)),
+                           ("planner", self.get("manage:trip", self.trip.pk, headers=hub(1))),
+                           ("journey planner", self.get("core:journey"))):
+            with self.subTest(name):
+                self.assertIn('<body class="map-page">', page)
+                self.assertRegex(page, r'class="[^"]*\bmap-stage\b')
+                self.assertRegex(page, r'class="[^"]*\bmap-rail\b')
+                self.assertIn("data-map-overlay", page, "what floats over the map, for framing routes clear of it")
+        self.assertIn('<body class="">', self.get("manage:dashboard", headers=hub(1)), "a page without a map is not one")
+
+    def test_stays_and_activities_have_the_trips_map_in_the_new_look_only(self):
+        stays = self.get("journeys:stays", self.trip.slug)
+        self.assertRegex(stays, r'<section class="map-card map-stage look-new-only"[^>]*>')
+        self.assertRegex(stays, r'<div id="trip-map" class="map" data-src="[^"]+" data-look-only')
+        for script in ("vendor/leaflet/leaflet", "js/map-style", "js/trip-map", "js/trip-page"):
+            self.assertRegex(stays, r'src="[^"]*' + script + r'[.\w]*\.js"')
+        self.assertIn('data-map-focus="25.27361,110.29000"', stays, "a stay's card knows where its city is")
+        self.assertIn("data-look-only", self.get("journeys:activities", self.trip.slug))
+        self.assertNotIn("data-look-only", self.get("journeys:trip", self.trip.slug), "the itinerary's own map is there in both looks")

@@ -6,6 +6,7 @@
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
 {% endblock %}
+{% block body_class %}map-page{% endblock %}
 {% block header_width %}container--app{% endblock %}
 {% block footer_width %}container--app{% endblock %}
 
@@ -15,7 +16,7 @@
      data-stations-url="{% url 'core:journey_china_stations' %}" data-trains-url="{% url 'core:journey_china_trains' %}"{% if trips is not None %} data-add-url="{% url 'core:journey_add' %}"{% endif %}{% if flight_search %}
      data-airports-url="{% url 'core:journey_airports' %}" data-flights-url="{% url 'core:journey_flights' %}"{% endif %}>
   {% if trips is not None %}{% csrf_token %}{% endif %}{# staff only: visitors get no cookie #}
-  <section class="journey__panel" aria-labelledby="journey-title">
+  <section class="journey__panel map-rail" aria-labelledby="journey-title" data-map-overlay>
     <div class="journey__intro">
       <h1 id="journey-title">Journey planner</h1>
       <p class="muted">Trains, metro, trams, ferries and buses in Brisbane, Melbourne and Sydney with live times, and international routes.</p>
@@ -171,7 +172,7 @@
     </details>
   </section>
 
-  <div class="journey__map">
+  <div class="journey__map map-stage">
     <div id="journey-map" class="map" role="region" aria-label="Map. Tap a spot to start or end there."></div>
   </div>
 </div>

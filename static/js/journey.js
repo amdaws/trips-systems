@@ -135,6 +135,8 @@
   });
   if (window.mapStyle) window.mapStyle.attach(map, standardTiles);   // Standard or Minimal (js/map-style.js)
   else standardTiles.addTo(map);
+  // Room around what the map shows, clear of what floats over it (the New look's panel and header).
+  function room(pad) { return window.mapStyle ? window.mapStyle.frame(map, pad) : { padding: [pad, pad] }; }
   var layers = { city: L.layerGroup().addTo(map), world: L.layerGroup() };
   var worldLayers = { trains: L.layerGroup().addTo(layers.world), flights: L.layerGroup() };
   var WORLD_VIEWS = { trains: [[32, 110], 4], flights: [[5, 125], 2.5] };
@@ -154,7 +156,7 @@
     }).on("click", function () { map.setView([city.lat, city.lon], 12); }).addTo(labelLayer);
   });
   function citiesView() {
-    if (cities.length) map.fitBounds(L.latLngBounds(cities.map(function (c) { return [c.lat, c.lon]; })).pad(0.25));
+    if (cities.length) map.fitBounds(L.latLngBounds(cities.map(function (c) { return [c.lat, c.lon]; })).pad(0.25), room(0));
     else map.setView([-30, 145], 4);
   }
   map.on("zoomend", function () {
@@ -593,7 +595,7 @@
         }
         points = points.concat(leg.path);
       });
-      if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 16 });
+      if (points.length) map.fitBounds(L.latLngBounds(points), L.extend(room(30), { maxZoom: 16 }));
     }
 
     // ----- add to calendar and share -----
@@ -814,7 +816,7 @@
       });
       if (points.length === 2) {
         L.polyline(points, { color: css("--mode-hsr") || "#c50f1f", weight: 3, opacity: 0.8, dashArray: "6 6" }).addTo(worldLayers.trains);
-        if (activeTab === "world" && worldMode === "trains") map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 10 });
+        if (activeTab === "world" && worldMode === "trains") map.fitBounds(L.latLngBounds(points), L.extend(room(40), { maxZoom: 10 }));
       } else if (points.length && activeTab === "world" && worldMode === "trains") {
         map.setView(points[0], 9);
       }
@@ -999,7 +1001,7 @@
       if (points.length === 2) {
         var path = arc(points[0], points[1]);
         L.polyline(path, { color: css("--mode-flight") || "#0f6cbd", weight: 3, opacity: 0.85, dashArray: "8 6" }).addTo(worldLayers.flights);
-        if (showing) map.fitBounds(L.latLngBounds(path), { padding: [40, 40], maxZoom: 8 });
+        if (showing) map.fitBounds(L.latLngBounds(path), L.extend(room(40), { maxZoom: 8 }));
       } else if (points.length && showing) {
         map.setView(points[0], 6);
       }

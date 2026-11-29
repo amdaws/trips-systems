@@ -39,8 +39,10 @@
       } catch (e) { /* private browsing: the choice lasts for this page only */ }
     }
     var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (save && !still && document.startViewTransition) document.startViewTransition(function () { paint(look); });
-    else paint(look);
+    if (save && !still && document.startViewTransition) {
+      var fade = document.startViewTransition(function () { paint(look); });
+      fade.ready.catch(function () { /* skipped: switched again before it finished, and that is fine */ });
+    } else paint(look);
   }
 
   // The Hub's Animations choice (its corner menu): Off keeps the New look still (css/look-new.css, [data-motion]).

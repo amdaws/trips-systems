@@ -3487,3 +3487,6 @@ a.segmented__item { color: var(--text); text-decoration: none; }
     inset-block-end: var(--space-xs);
   }
 }
+
+/* Only in the New look (css/look-new.css shows it): the trip's map under the Stays and Activities pages. */
+.look-new-only { display: none; }

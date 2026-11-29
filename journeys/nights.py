@@ -30,8 +30,8 @@ def by_night(trip, stays=None):
 
 
 def night_names(trip):
-    """{date: {"name", "local"}}: the city slept in each night, for labels."""
-    return {day: dict(zip(("name", "local"), city_of(stay)[:2])) for day, stay in by_night(trip).items()}
+    """{date: {"name", "local", "place"}}: the city slept in each night, for labels (and its Place, or None, for the map)."""
+    return {day: dict(zip(("name", "local", "place"), city_of(stay))) for day, stay in by_night(trip).items()}
 
 
 def stops(trip):

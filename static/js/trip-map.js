@@ -18,6 +18,21 @@
   var el = document.getElementById("trip-map");
   if (!el || !window.L) return;
 
+  // On the Stays and Activities pages the map is only under the New look (data-look-only): it is drawn when that look is on.
+  var root = document.documentElement;
+  if (el.hasAttribute("data-look-only") && root.getAttribute("data-look") !== "new") {
+    var later = function () {
+      if (root.getAttribute("data-look") !== "new") return;
+      document.removeEventListener("themechange", later);
+      setTimeout(start, 50);   // once the look's layout is in place
+    };
+    document.addEventListener("themechange", later);
+    return;
+  }
+  start();
+
+  function start() {
+
   function colour(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function isDark() {
     return window.siteTheme ? window.siteTheme.isDark() : window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -126,18 +141,26 @@
   if (window.mapStyle) window.mapStyle.attach(map, standardTiles);
   else standardTiles.addTo(map);
 
-  // Room around what is shown, and more on a side where a panel floats over the map (the New look's itinerary).
+  // Room around what is shown, clear of whatever floats over the map (js/map-style.js).
   function framing(pad) {
-    var box = el.getBoundingClientRect(), left = 0, right = 0;
-    document.querySelectorAll("[data-map-overlay]").forEach(function (panel) {
-      if (panel.hidden) return;
-      var r = panel.getBoundingClientRect();   // beside the map (the Original look, phones) it does not overlap, so it counts for nothing
-      if (!r.width || r.bottom < box.top || r.top > box.bottom) return;
-      if (r.left <= box.left + 40 && r.right > box.left) left = Math.max(left, r.right - box.left);
-      else if (r.right >= box.right - 40 && r.left < box.right) right = Math.max(right, box.right - r.left);
-    });
-    return { paddingTopLeft: [pad + left, pad], paddingBottomRight: [pad + right, pad] };
+    return window.mapStyle ? window.mapStyle.frame(map, pad) : { padding: [pad, pad] };
   }
+
+  // A stay's or a day's card on the Stays and Activities pages: a click (not on its links or buttons) shows its city.
+  document.addEventListener("click", function (event) {
+    var card = event.target.closest("[data-map-focus]");
+    if (!card || event.target.closest("a, button, summary, input, label")) return;
+    var at = card.getAttribute("data-map-focus").split(",").map(Number);
+    if (at.length !== 2 || isNaN(at[0]) || isNaN(at[1])) return;
+    var room = framing(40), size = map.getSize();
+    var zoom = Math.max(map.getZoom(), 9);
+    var shift = L.point((room.paddingTopLeft[0] - room.paddingBottomRight[0]) / 2, (room.paddingTopLeft[1] - room.paddingBottomRight[1]) / 2);
+    var target = map.unproject(map.project(L.latLng(at[0], at[1]), zoom).subtract(shift), zoom);
+    map.flyTo(target, zoom, { duration: 0.8 });
+    document.querySelectorAll("[data-map-focus].is-on-map").forEach(function (other) { other.classList.remove("is-on-map"); });
+    card.classList.add("is-on-map");
+    if (size.x) map.scrollWheelZoom.enable();
+  });
 
   var railways = L.tileLayer("https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png", {
     subdomains: "abc",
@@ -659,4 +682,5 @@
       if (rect.bottom < 0 || rect.top > window.innerHeight) el.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   });
+  }
 })();

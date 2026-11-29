@@ -1,8 +1,7 @@
-"""The Original / New switch in the header (Aaron, 29 Nov 2026: "a much more modern, sleek and stylish website appearance
-... a slider at the top of the page between original and new"). css/look-new.css applies with <html data-look="new">,
-which js/look.js sets from the switch and an inline script sets before the page draws. In the Hub, the kit keeps the
-choice with the person's account (data-keys="planner:look"). How it looks and switches is checked in a browser; these
-check that every page has the pieces."""
+"""The two looks (Aaron, 29 Nov 2026): the Original, as it was, and the New look, a design of its own in dark and red with
+pages laid out afresh (templates/new/, core/looks.py, css/n.css), chosen with the Original / New switch at the top of
+every page. The New look keeps everything the pages do: the same forms, links, buttons and script hooks. How it looks
+and that every feature works is checked in a browser; these check that every page comes in both looks, with its pieces."""
 
 import re
 from datetime import date
@@ -13,74 +12,137 @@ from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from journeys.models import Trip
+from journeys.models import ChecklistItem, Trip
 
+from .factories import sample_trip
 from .test_hub import KEY, hub
 
 
-def top_level(rule):
-    """The selectors in a rule's selector list: split at its commas, not those inside :is(...) or :not(...)."""
-    parts, depth, start = [], 0, 0
-    for i, c in enumerate(rule):
-        depth += {"(": 1, ")": -1}.get(c, 0)
-        if c == "," and depth == 0:
-            parts.append(rule[start:i])
-            start = i + 1
-    return parts + [rule[start:]]
-
-
 @override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY)
-class LookSwitchTests(TestCase):
+class LooksTests(TestCase):
     def setUp(self):
         patcher = mock.patch("core.hub.people", return_value=[])
         patcher.start()
         self.addCleanup(patcher.stop)
-        ann = get_user_model().objects.create(username="hub-1", email="ann@example.test")
-        self.trip = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9),
-                                        owner=ann, visibility=Trip.Visibility.PUBLIC)
+        self.trip, _ = sample_trip()
+        self.trip.owner = get_user_model().objects.create(username="hub-1", email="ann@example.test")
+        self.trip.save()
+        ChecklistItem.objects.create(trip=self.trip, text="Book the train")
+        t = self.trip.pk
+        self.day = self.trip.days.order_by("date").first().date.isoformat()
+        leg, stay, item = self.trip.legs.first(), self.trip.stays.first(), self.trip.days.order_by("date").first().items.first()
+        self.planner_pages = [reverse("manage:dashboard"), reverse("manage:trip_create"), reverse("manage:imports"), reverse("manage:capture")] + [
+            reverse(f"manage:{name}", args=[t]) for name in ("trip", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
+                                                              "budget", "budget_create", "checklist", "taxi_cards", "check", "guides", "documents")
+        ] + [reverse("manage:day", args=[t, self.day]), reverse("manage:leg_edit", args=[t, leg.pk]), reverse("manage:stay_edit", args=[t, stay.pk]),
+             reverse("manage:item_edit", args=[t, item.pk])]
+        self.public_pages = [reverse("core:home"), reverse("core:journey"), reverse("core:legals"), reverse("core:changelog"),
+                             reverse("journeys:trip", args=[self.trip.slug]), reverse("journeys:stays", args=[self.trip.slug]),
+                             reverse("journeys:activities", args=[self.trip.slug])]
 
-    def pages(self):
-        yield "the planner", self.client.get(reverse("manage:dashboard"), headers=hub(1)).content.decode()
-        yield "a trip's planner page", self.client.get(reverse("manage:trip", args=[self.trip.pk]), headers=hub(1)).content.decode()
-        yield "a public trip page, signed in", self.client.get(reverse("journeys:trip", args=[self.trip.slug]), headers=hub(1)).content.decode()
-        yield "a public trip page, for a visitor", self.client.get(reverse("journeys:trip", args=[self.trip.slug])).content.decode()
-        yield "the journey planner", self.client.get(reverse("core:journey")).content.decode()
+    def get(self, url, look, signed_in=True):
+        if look == "new":
+            self.client.cookies["planner_look"] = "new"
+        else:
+            self.client.cookies.pop("planner_look", None)
+        return self.client.get(url, headers=hub(1) if signed_in else {})
 
-    def test_every_page_has_the_switch_and_both_looks(self):
-        for name, page in self.pages():
-            with self.subTest(name):
-                self.assertIn('class="look-switch" role="group" aria-label="Website look"', page)
-                self.assertIn('data-look-choice="original" aria-pressed="true">Original</button>', page)
-                self.assertIn('data-look-choice="new" aria-pressed="false">New</button>', page)
-                self.assertRegex(page, r'href="[^"]*css/site\.css"[^>]*>\s*<link rel="stylesheet" href="[^"]*css/look-new\.css"', "the New look comes after the Original, so it can change it")
-                self.assertRegex(page, r'src="[^"]*js/look\.js"')
+    def test_every_page_comes_in_both_looks(self):
+        for url in self.planner_pages + self.public_pages:
+            for look in ("original", "new"):
+                with self.subTest(url=url, look=look):
+                    response = self.get(url, look)
+                    self.assertEqual(response.status_code, 200)
+                    page = response.content.decode()
+                    if look == "new":
+                        self.assertIn('data-look="new"', page)
+                        self.assertRegex(page, r'href="[^"]*css/n\.css"')
+                        self.assertNotRegex(page, r'css/site\.css', "the New look does not carry the Original's styles")
+                        self.assertIn('data-look-choice="new" aria-pressed="true"', page)
+                    else:
+                        self.assertNotIn('data-look="new"', page)
+                        self.assertRegex(page, r'href="[^"]*css/site\.css"')
+                        self.assertNotRegex(page, r'css/n\.css')
+                        self.assertIn('data-look-choice="original" aria-pressed="true"', page)
+                    self.assertIn('class="look-switch" role="group" aria-label="Website look"', page)
+                    self.assertRegex(page, r'src="[^"]*js/look\.js"')
+                    self.assertIn("Cookie", response.headers.get("Vary", ""), "a cache keeps the two looks apart")
 
-    def test_the_look_is_put_on_the_page_before_it_draws(self):
-        for name, page in self.pages():
-            with self.subTest(name):
-                early = re.search(r'<script nonce="([^"]+)">try\{if\(localStorage\.getItem\("planner:look"\)==="new"\)document\.documentElement\.setAttribute\("data-look","new"\)\}catch\(e\)\{\}</script>', page)
-                self.assertIsNotNone(early, "an inline script in the head, allowed by the page's nonce")
-                self.assertLess(early.start(), page.index("css/site.css"), "before the styles load")
+    def test_a_visitor_gets_both_looks_too(self):
+        for url in self.public_pages:
+            with self.subTest(url):
+                response = self.get(url, "new", signed_in=False)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('data-look="new"', response.content.decode())
 
-    def test_in_the_hub_the_choice_follows_the_person(self):
-        page = self.client.get(reverse("manage:dashboard"), headers=hub(1)).content.decode()
-        kit = page.index('src="/kit/hub-kit.js"')
-        self.assertIn('data-keys="planner:look|', page[kit:page.index("</script>", kit)], "the kit keeps it with their account")
-        self.assertLess(kit, page.index('localStorage.getItem("planner:look")'), "the kit is there first, so the early script reads this person's choice")
+    def test_in_the_new_look_every_section_of_a_trip_is_along_the_top(self):
+        names = ["Itinerary", "Activities", "Transport", "Stays", "Guides", "Budget", "Checklist", "Check", "Documents", "Settings"]
+        for url in [u for u in self.planner_pages if f"/trips/{self.trip.pk}/" in u]:
+            with self.subTest(url):
+                page = self.get(url, "new").content.decode()
+                bar = re.search(r'<nav class="n-tripbar".*?</nav>', page, re.S).group(0)
+                self.assertEqual(re.findall(r'</i>(\w+)</a>', bar), names)
+                self.assertLessEqual(len(re.findall(r'aria-current="page"', bar)), 1)
 
-    def test_the_new_looks_files_are_there(self):
-        css = open(finders.find("css/look-new.css"), encoding="utf-8").read()
-        for font in re.findall(r'url\("\.\./(fonts/[^"]+)"\)', css):
-            self.assertIsNotNone(finders.find(font), font)
-        self.assertIsNotNone(finders.find("fonts/PlusJakartaSans-OFL.txt"), "the typeface's licence goes with it")
+    def test_the_new_look_keeps_what_the_pages_do(self):
+        """The hooks the page scripts and forms use are all there in the New layouts."""
+        t = self.trip.pk
+        leg = self.trip.legs.first()
+        expect = {
+            reverse("journeys:trip", args=[self.trip.slug]): ["data-trip-page", 'id="trip-map"', 'data-filter="flight"', 'data-scope="day"', 'id="journey-panel"',
+                                                             "data-journey=", "data-journey-detail=", "data-toggle-day", "data-day-count", "data-share", "data-animate-leg="],
+            reverse("journeys:stays", args=[self.trip.slug]): ['id="trip-map"', "data-map-focus=", "stay-card"],
+            reverse("journeys:activities", args=[self.trip.slug]): ['id="trip-map"', "activity-day"],
+            reverse("manage:trip", args=[t]): ['id="trip-map"', "data-show-day=", 'class="day"', reverse("manage:item_create", args=[t]), reverse("manage:leg_create", args=[t])],
+            reverse("manage:legs", args=[t]): ["?show=to-book", reverse("manage:leg_edit", args=[t, leg.pk]), reverse("manage:leg_toggle", args=[t, leg.pk]), "/retrace/"],
+            reverse("manage:stays", args=[t]): ["data-bulk-bar", "data-bulk-all", "data-bulk-item", 'value="public"', 'value="delete"', "data-bulk-clear", "/toggle/",
+                                                reverse("manage:taxi_cards", args=[t]), reverse("manage:stays_bulk", args=[t])],
+            reverse("manage:budget", args=[t]): ["data-bulk-bar", 'name="paid_by"', 'value="paid_by"', reverse("manage:refresh_rates", args=[t]), reverse("manage:budget_create", args=[t]),
+                                                 reverse("manage:budget_bulk", args=[t])],
+            reverse("manage:checklist", args=[t]): ["/toggle/", reverse("manage:checklist_ticket_reminders", args=[t]), 'name="text"', "Book the train", "csrfmiddlewaretoken"],
+            reverse("manage:activities", args=[t]): ["data-bulk-group", 'value="move"', 'value="people"', 'name="items"', reverse("manage:activities_bulk", args=[t]),
+                                                     reverse("manage:day", args=[t, self.day])],
+            reverse("core:journey"): ["data-journey", 'id="journey-map"', "data-china-form", "data-tab-panel=\"city\""],   # its city form waits for the timetables
+        }
+        for url, hooks in expect.items():
+            page = self.get(url, "new").content.decode()
+            for hook in hooks:
+                with self.subTest(url=url, hook=hook):
+                    self.assertIn(hook, page)
+
+    def test_the_look_is_set_right_before_the_page_draws(self):
+        for look in ("original", "new"):
+            page = self.get(reverse("manage:dashboard"), look).content.decode()
+            with self.subTest(look):
+                head = re.search(r'<script nonce="([^"]+)">try\{var r=document\.documentElement.*?</script>', page, re.S)
+                self.assertIsNotNone(head, "the check of this browser's choice, allowed by the page's nonce")
+                self.assertIn('localStorage.getItem("planner:look")', head.group(0))
+                self.assertLess(head.start(), page.index("</head>"))
+                kit = page.index('src="/kit/hub-kit.js"')
+                self.assertIn('data-keys="planner:look|planner:map"', page[kit:page.index("</script>", kit)], "the kit keeps both choices with the account")
+                self.assertLess(kit, head.start(), "the kit first, so the check reads this person's choice")
+
+    def test_the_new_looks_files_are_there_and_its_styles_are_its_own(self):
+        css = open(finders.find("css/n.css"), encoding="utf-8").read()
         self.assertIsNotNone(finders.find("js/look.js"))
-        rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-        rules = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", rules)   # keyframes' steps are not selectors
-        selectors = [m.group(1).strip() for m in re.finditer(r"([^{};]+)\{", rules) if not m.group(1).strip().startswith("@")]
-        self.assertGreater(len(selectors), 50)
-        for rule in selectors:
-            for selector in top_level(rule):
-                self.assertIn('[data-look="new"]', selector, f"every rule is for the New look only: {selector.strip()!r}")
+        for old in ("Segoe UI Variable", "Plus Jakarta", "look-new"):
+            self.assertNotIn(old, css)
+        self.assertIn("Lexend Giga", css, "the Hub's typefaces")
+        self.assertIn("B612 Mono", css)
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertIn('[data-motion="off"]', css, "the Hub's Animations Off stops it")
+        self.assertIsNone(finders.find("css/look-new.css"), "the first New look's stylesheet is gone")
+        page = self.get(reverse("manage:dashboard"), "new").content.decode()
+        self.assertIn('href="/kit/fonts/lexend.css"', page, "in the Hub, its own font files")
+
+    def test_the_original_has_none_of_the_new_look(self):
+        site = open(finders.find("css/site.css"), encoding="utf-8").read()
+        self.assertNotIn('[data-look="new"]', site)
+        for url in self.planner_pages + self.public_pages:
+            with self.subTest(url):
+                page = self.get(url, "original").content.decode()
+                self.assertNotIn("n-tripbar", page)
+                self.assertNotIn("n-drawer", page)
 
 
 @override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY)
@@ -96,16 +158,20 @@ class MapStyleTests(TestCase):
         self.trip = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9),
                                         owner=ann, visibility=Trip.Visibility.PUBLIC)
 
-    def test_every_map_page_has_the_map_style_switch(self):
-        for name, url, headers in (("a public trip page", reverse("journeys:trip", args=[self.trip.slug]), {}),
-                                   ("a trip in the planner", reverse("manage:trip", args=[self.trip.pk]), hub(1)),
-                                   ("the journey planner", reverse("core:journey"), {})):
-            with self.subTest(name):
-                page = self.client.get(url, headers=headers).content.decode()
-                script = re.search(r'<script src="[^"]*js/map-style\.js" data-maplibre="([^"]+)" data-plugin="([^"]+)" data-css="([^"]+)"></script>', page)
-                self.assertIsNotNone(script, "loaded with where MapLibre is, for when Minimal is picked")
-                self.assertLess(page.index("leaflet.js"), script.start())
-                self.assertLess(script.start(), max(page.find("js/trip-map.js"), page.find("js/journey.js")), "before the map that uses it")
+    def test_every_map_page_has_the_map_style_switch_in_both_looks(self):
+        pages = (("a public trip page", reverse("journeys:trip", args=[self.trip.slug]), {}),
+                 ("a trip in the planner", reverse("manage:trip", args=[self.trip.pk]), hub(1)),
+                 ("the journey planner", reverse("core:journey"), {}))
+        for look in ("original", "new"):
+            if look == "new":
+                self.client.cookies["planner_look"] = "new"
+            for name, url, headers in pages:
+                with self.subTest(name, look=look):
+                    page = self.client.get(url, headers=headers).content.decode()
+                    script = re.search(r'<script src="[^"]*js/map-style\.js" data-maplibre="([^"]+)" data-plugin="([^"]+)" data-css="([^"]+)"></script>', page)
+                    self.assertIsNotNone(script, "loaded with where MapLibre is, for when Minimal is picked")
+                    self.assertLess(page.index("leaflet.js"), script.start())
+                    self.assertLess(script.start(), max(page.find("js/trip-map.js"), page.find("js/journey.js")), "before the map that uses it")
         for path in ("vendor/maplibre/maplibre-gl.js", "vendor/maplibre/leaflet-maplibre-gl.js", "vendor/maplibre/maplibre-gl.css",
                      "vendor/maplibre/LICENSE-maplibre-gl.txt", "vendor/maplibre/LICENSE-leaflet-maplibre-gl.txt", "js/map-style.js"):
             self.assertIsNotNone(finders.find(path), path)
@@ -119,55 +185,9 @@ class MapStyleTests(TestCase):
         self.assertIn("blob:", rules["worker-src"], "MapLibre draws in a worker it starts from a blob")
         self.assertEqual(rules["script-src"][0], "'self'", "scripts still come only from the site itself")
 
-    def test_in_the_hub_the_map_style_follows_the_person_too(self):
-        page = self.client.get(reverse("manage:dashboard"), headers=hub(1)).content.decode()
-        self.assertIn('data-keys="planner:look|planner:map"', page)
-
-    def test_the_legals_page_names_openfreemap(self):
+    def test_the_legals_page_names_openfreemap_and_the_typefaces(self):
         page = self.client.get(reverse("core:legals")).content.decode()
         self.assertIn("OpenFreeMap", page)
         self.assertIn("MapLibre", page)
-
-
-
-@override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY)
-class MapPageTests(TestCase):
-    """Pages with a map: in the New look the map lies under the whole page with everything else floating over it
-    (Aaron, 29 Nov 2026). The trip's Stays and Activities pages get the trip's map too, in the New look only."""
-
-    def setUp(self):
-        patcher = mock.patch("core.hub.people", return_value=[])
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        from journeys.models import Place, Stay
-        ann = get_user_model().objects.create(username="hub-1", email="ann@example.test")
-        self.trip = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9),
-                                        owner=ann, visibility=Trip.Visibility.PUBLIC)
-        self.guilin = Place.objects.create(name="Guilin", lat=25.27361, lon=110.29, kind=Place.Kind.CITY) if hasattr(Place, "Kind") and hasattr(Place.Kind, "CITY") else Place.objects.create(name="Guilin", lat=25.27361, lon=110.29)
-        Stay.objects.create(trip=self.trip, label="Hotel", city=self.guilin, check_in_date=date(2027, 5, 2), check_out_date=date(2027, 5, 4), is_public=True)
-
-    def get(self, name, *args, headers=None):
-        return self.client.get(reverse(name, args=args), headers=headers or {}).content.decode()
-
-    def test_the_map_pages_say_so_and_mark_the_map_and_its_panels(self):
-        for name, page in (("itinerary", self.get("journeys:trip", self.trip.slug)),
-                           ("stays", self.get("journeys:stays", self.trip.slug)),
-                           ("activities", self.get("journeys:activities", self.trip.slug)),
-                           ("planner", self.get("manage:trip", self.trip.pk, headers=hub(1))),
-                           ("journey planner", self.get("core:journey"))):
-            with self.subTest(name):
-                self.assertIn('<body class="map-page">', page)
-                self.assertRegex(page, r'class="[^"]*\bmap-stage\b')
-                self.assertRegex(page, r'class="[^"]*\bmap-rail\b')
-                self.assertIn("data-map-overlay", page, "what floats over the map, for framing routes clear of it")
-        self.assertIn('<body class="">', self.get("manage:dashboard", headers=hub(1)), "a page without a map is not one")
-
-    def test_stays_and_activities_have_the_trips_map_in_the_new_look_only(self):
-        stays = self.get("journeys:stays", self.trip.slug)
-        self.assertRegex(stays, r'<section class="map-card map-stage look-new-only"[^>]*>')
-        self.assertRegex(stays, r'<div id="trip-map" class="map" data-src="[^"]+" data-look-only')
-        for script in ("vendor/leaflet/leaflet", "js/map-style", "js/trip-map", "js/trip-page"):
-            self.assertRegex(stays, r'src="[^"]*' + script + r'[.\w]*\.js"')
-        self.assertIn('data-map-focus="25.27361,110.29000"', stays, "a stay's card knows where its city is")
-        self.assertIn("data-look-only", self.get("journeys:activities", self.trip.slug))
-        self.assertNotIn("data-look-only", self.get("journeys:trip", self.trip.slug), "the itinerary's own map is there in both looks")
+        self.assertIn("Lexend", page)
+        self.assertIn("B612", page)

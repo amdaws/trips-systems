@@ -193,7 +193,7 @@
     map.createPane("mapStyle").style.zIndex = 150;   // under Leaflet's own tiles (the railway overlay) and everything drawn on the map
     var state = { map: map, standard: standard, gl: null, buttons: [] };
     var Control = L.Control.extend({
-      options: { position: "topright" },
+      options: { position: map.getContainer().getAttribute("data-style-corner") || "topright" },   // a page may put it elsewhere
       onAdd: function () {
         var box = L.DomUtil.create("div", "leaflet-bar map-style");
         box.setAttribute("role", "group");
@@ -245,9 +245,9 @@
       var r = panel.getBoundingClientRect();
       var top = Math.max(r.top, box.top), bottom = Math.min(r.bottom, box.bottom), left = Math.max(r.left, box.left), right = Math.min(r.right, box.right);
       if (!r.width || bottom <= top || right <= left) return;   // not over the map
-      if (right - left > box.width * 0.6) {
-        if (top <= box.top + 40) edge.top = Math.max(edge.top, bottom - box.top);
-        else if (bottom >= box.bottom - 40) edge.bottom = Math.max(edge.bottom, box.bottom - top);
+      if (right - left > box.width * 0.6 || bottom - top < box.height * 0.3) {   // a band across, or a short bar: it pads its edge
+        if ((top + bottom) / 2 < box.top + box.height / 2) edge.top = Math.max(edge.top, bottom - box.top);
+        else edge.bottom = Math.max(edge.bottom, box.bottom - top);
       } else if (left <= box.left + 40) edge.left = Math.max(edge.left, right - box.left);
       else if (right >= box.right - 40) edge.right = Math.max(edge.right, box.right - left);
     });

@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
   {% if unlisted %}<meta name="robots" content="noindex, nofollow">{% endif %}
 {% endblock %}
-{% block body_class %}map-page{% endblock %}
 {% block header_width %}container--app{% endblock %}
 {% block footer_width %}container--app{% endblock %}
 
@@ -15,7 +14,7 @@
 {% include "journeys/_trip_header.html" %}
 
 {% if countdown %}
-<div class="container container--app map-rail" data-map-overlay>
+<div class="container container--app">
   {% if countdown.underway %}
   <p class="countdown countdown--underway"><strong>Day {{ countdown.day }}</strong> of {{ countdown.of }}: the trip is under way.</p>
   {% else %}
@@ -33,7 +32,7 @@
 {% endif %}
 
 <div class="container container--app trip-split" data-trip-page>
-  <section class="days-panel map-rail" aria-labelledby="days-title" data-map-overlay>
+  <section class="days-panel" aria-labelledby="days-title" data-map-overlay>
     <h2 id="days-title" class="visually-hidden">Travel days</h2>
     <div class="days-panel__bar">
       <div class="filters" role="group" aria-label="Show">
@@ -86,7 +85,7 @@
     </ol>
   </section>
 
-  <section class="map-card map-stage" aria-label="Route map">
+  <section class="map-card" aria-label="Route map">
     <div class="map-card__map">
       <div id="trip-map" class="map" data-src="{{ urls.map }}" data-live="{{ urls.live }}" role="region" aria-label="Map of the route"></div>
       <div class="map-card__scope" role="group" aria-label="The map shows">

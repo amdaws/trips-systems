@@ -1,0 +1,27 @@
+{# A trip in the planner, New look: its name and dates, then every section of it, along the top of each of its pages. #}
+{% load n_look %}
+<nav class="n-tripbar" aria-label="{{ trip.title }}" data-map-overlay>
+  <div class="n-tripbar__id">
+    <a class="n-tripbar__back" href="{% url 'manage:dashboard' %}" aria-label="All trips"><i class="n-i n-i--back" aria-hidden="true"></i></a>
+    <div class="n-tripbar__name">
+      <a href="{% url 'manage:trip' trip.pk %}" class="n-tripbar__title">{{ trip.title }}</a>
+      <span class="n-tripbar__dates n-mono">{{ trip.start_date|date:"j M" }} – {{ trip.end_date|date:"j M Y" }} · {{ trip.duration_days }}d</span>
+    </div>
+    <span class="n-vis n-vis--{{ trip.visibility }}" title="{{ trip.get_visibility_display }}"><i class="n-i n-i--{% if trip.visibility == 'private' %}lock{% else %}globe{% endif %}" aria-hidden="true"></i>{{ trip.visibility_short }}</span>
+    {% if trip.get_public_url %}<a class="n-tripbar__public" href="{{ trip.get_public_url }}" target="_blank" rel="noopener">Trip page <i class="n-i n-i--out" aria-hidden="true"></i></a>{% endif %}
+  </div>
+  <ul class="n-sections" role="list">
+    {% with t=tab %}
+    <li><a href="{% url 'manage:trip' trip.pk %}"{% if t == 'overview' %} aria-current="page"{% endif %}><i class="n-i n-i--route" aria-hidden="true"></i>Itinerary</a></li>
+    <li><a href="{% url 'manage:activities' trip.pk %}"{% if t == 'activities' %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities</a></li>
+    <li><a href="{% url 'manage:legs' trip.pk %}"{% if t == 'transport' %} aria-current="page"{% endif %}><i class="n-i n-i--plane" aria-hidden="true"></i>Transport</a></li>
+    <li><a href="{% url 'manage:stays' trip.pk %}"{% if t == 'stays' %} aria-current="page"{% endif %}><i class="n-i n-i--bed" aria-hidden="true"></i>Stays</a></li>
+    <li><a href="{% url 'manage:guides' trip.pk %}"{% if t == 'guides' %} aria-current="page"{% endif %}><i class="n-i n-i--book" aria-hidden="true"></i>Guides</a></li>
+    <li><a href="{% url 'manage:budget' trip.pk %}"{% if t == 'budget' %} aria-current="page"{% endif %}><i class="n-i n-i--wallet" aria-hidden="true"></i>Budget</a></li>
+    <li><a href="{% url 'manage:checklist' trip.pk %}"{% if t == 'checklist' %} aria-current="page"{% endif %}><i class="n-i n-i--list" aria-hidden="true"></i>Checklist</a></li>
+    <li><a href="{% url 'manage:check' trip.pk %}"{% if t == 'check' %} aria-current="page"{% endif %}><i class="n-i n-i--pulse" aria-hidden="true"></i>Check</a></li>
+    <li><a href="{% url 'manage:documents' trip.pk %}"{% if t == 'documents' %} aria-current="page"{% endif %}><i class="n-i n-i--doc" aria-hidden="true"></i>Documents</a></li>
+    <li><a href="{% url 'manage:trip_settings' trip.pk %}"{% if t == 'settings' %} aria-current="page"{% endif %}><i class="n-i n-i--gear" aria-hidden="true"></i>Settings</a></li>
+    {% endwith %}
+  </ul>
+</nav>

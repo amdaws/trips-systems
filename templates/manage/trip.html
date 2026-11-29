@@ -2,11 +2,10 @@
 {% load static %}
 
 {% block page_title %}{{ trip.title }}{% endblock %}
-{% block body_class %}map-page{% endblock %}
 {% block manage_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
 
 {% block manage_content %}
-<div class="grid kpis map-rail">
+<div class="grid kpis">
   <div class="card kpi stack"><span class="small muted">Overnight stops</span><strong>{{ summary.cities }}</strong></div>
   <div class="card kpi stack"><span class="small muted">Flights / trains</span><strong>{{ summary.flights }} / {{ summary.trains }}</strong></div>
   <div class="card kpi stack"><span class="small muted">Spent so far (AUD)</span><strong>${{ budget.actual|floatformat:"0g" }}</strong><span class="small muted">of ${{ budget.estimate|floatformat:"0g" }} estimated</span></div>
@@ -14,12 +13,12 @@
 </div>
 
 {% if email_domain %}
-<p class="small trip-email map-rail">{% if trip.email_name %}Booking confirmations: forward them to <code>{{ trip.email_address }}</code> and they wait under this trip in the <a href="{% url 'manage:imports' %}">bookings inbox</a>{% if email_waiting %} (<strong>{{ email_waiting }} waiting</strong>){% endif %}.{% else %}<span class="muted">Give this trip an email address for booking confirmations in <a href="{% url 'manage:trip_settings' trip.pk %}#id_email_name">Settings</a>, then forward them there.</span>{% endif %}</p>
+<p class="small trip-email">{% if trip.email_name %}Booking confirmations: forward them to <code>{{ trip.email_address }}</code> and they wait under this trip in the <a href="{% url 'manage:imports' %}">bookings inbox</a>{% if email_waiting %} (<strong>{{ email_waiting }} waiting</strong>){% endif %}.{% else %}<span class="muted">Give this trip an email address for booking confirmations in <a href="{% url 'manage:trip_settings' trip.pk %}#id_email_name">Settings</a>, then forward them there.</span>{% endif %}</p>
 {% endif %}
 
-{% if pending_routes %}<p class="alert alert--warning map-rail">{{ pending_routes }} route{{ pending_routes|pluralize }} {{ pending_routes|pluralize:"is,are" }} being traced along the track or road. They'll appear within a few minutes; until then they're drawn as dashed straight lines.</p>{% endif %}
+{% if pending_routes %}<p class="alert alert--warning">{{ pending_routes }} route{{ pending_routes|pluralize }} {{ pending_routes|pluralize:"is,are" }} being traced along the track or road. They'll appear within a few minutes; until then they're drawn as dashed straight lines.</p>{% endif %}
 
-<div class="toolbar map-rail">
+<div class="toolbar">
   <h2>Itinerary</h2>
   <div class="btn-row">
     <a class="btn btn--small" href="{% url 'manage:item_create' trip.pk %}">Add activity</a>
@@ -28,11 +27,11 @@
 </div>
 
 <div class="trip-layout" style="padding-block-end: 0">
-  <section class="trip-layout__map stack map-stage" aria-label="Route map">
+  <section class="trip-layout__map stack" aria-label="Route map">
     <div id="trip-map" class="map" data-src="{% url 'manage:trip_map' trip.pk %}"></div>
     {% include "journeys/_legend.html" %}
   </section>
-  <section class="trip-layout__plan map-rail" data-map-overlay>
+  <section class="trip-layout__plan">
     {% include "journeys/_timeline.html" with private=True show_map_buttons=True %}
   </section>
 </div>

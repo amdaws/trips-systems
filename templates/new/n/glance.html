@@ -1,0 +1,50 @@
+{# The trip at a glance, New look: its stops (with their weather), flights, trains, the rest, and what changed lately. From the Original's trip header. #}
+{% load aest_time %}
+<ul class="chips" aria-label="The trip at a glance">
+  {% if stops %}
+  <li>
+    <details class="chip-pop">
+      <summary class="chip"><strong>{{ stops|length }}</strong> overnight stop{{ stops|length|pluralize }}<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></summary>
+      <div class="chip-pop__panel">
+        <ol class="stops">
+          {% for stop in stops %}
+          <li>
+            <span class="stop-name">{% if stop.guide_url %}<a href="{{ stop.guide_url }}">{{ stop.name }}</a>{% else %}{{ stop.name }}{% endif %} {% if stop.local %}<span class="local">{{ stop.local }}</span>{% endif %}</span>
+            <span class="small muted">{{ stop.nights }} night{{ stop.nights|pluralize }}{% if full or not trip.hide_dates %} · {{ stop.first|date:"j M" }}{% endif %}</span>
+            {% with weather=stop.weather.data.summary %}{% if weather %}<span class="weather">{% if stop.weather.kind == "forecast" %}Forecast{% else %}Typical{% endif %} {{ weather.min }}–{{ weather.max }} °C{% if weather.rain_share is not None %} · rain {{ weather.rain_share }}% of days{% endif %}</span>{% endif %}{% endwith %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </details>
+  </li>
+  {% endif %}
+  {% if summary.flights %}<li class="chip"><strong>{{ summary.flights }}</strong> flight{{ summary.flights|pluralize }}</li>{% endif %}
+  {% if summary.trains %}<li class="chip"><strong>{{ summary.trains }}</strong> train{{ summary.trains|pluralize }}</li>{% endif %}
+  {% if summary.other_legs %}<li class="chip"><strong>{{ summary.other_legs }}</strong> boat and road</li>{% endif %}
+  {% if changes.total %}
+  <li>
+    <details class="chip-pop" data-changes>
+      <summary class="chip chip--new"><span class="chip__dot" aria-hidden="true"></span><strong>{{ changes.total }}</strong> recent update{{ changes.total|pluralize }}<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></summary>
+      <div class="chip-pop__panel">
+        <p class="chip-pop__heading">Recently updated <span class="muted">· last 30 days</span></p>
+        <ol class="changes">
+          {% for change in changes.lines %}
+          <li class="change">
+            <span class="change__action change__action--{{ change.action|slugify }}">{{ change.action }}</span>
+            <span class="change__body">
+              <span class="mode mode--{{ change.mode }}">{{ change.label }}</span>
+              {% if change.link %}<a class="change__title" href="{{ change.link }}">{{ change.title }}</a>{% else %}<span class="change__title">{{ change.title }}</span>{% endif %}
+              <span class="change__meta">{% if change.details %}{{ change.details|join:", "|capfirst }} · {% endif %}{% if change.date %}{{ change.date }} · {% endif %}<time datetime="{{ change.when|date:'c' }}" title="{{ change.when|aest_time }}">{{ change.when|timesince }} ago</time></span>
+            </span>
+          </li>
+          {% empty %}
+          <li class="change change--none muted small">No {{ changes.noun }} changes.</li>
+          {% endfor %}
+        </ol>
+        {% if changes.others %}<p class="changes__others small">{% for other in changes.others %}<a href="{{ other.url }}">{{ other.text }} →</a>{% endfor %}</p>{% endif %}
+      </div>
+    </details>
+  </li>
+  {% endif %}
+</ul>

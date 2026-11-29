@@ -18,20 +18,6 @@
   var el = document.getElementById("trip-map");
   if (!el || !window.L) return;
 
-  // On the Stays and Activities pages the map is only under the New look (data-look-only): it is drawn when that look is on.
-  var root = document.documentElement;
-  if (el.hasAttribute("data-look-only") && root.getAttribute("data-look") !== "new") {
-    var later = function () {
-      if (root.getAttribute("data-look") !== "new") return;
-      document.removeEventListener("themechange", later);
-      setTimeout(start, 50);   // once the look's layout is in place
-    };
-    document.addEventListener("themechange", later);
-    return;
-  }
-  start();
-
-  function start() {
 
   function colour(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function isDark() {
@@ -682,5 +668,4 @@
       if (rect.bottom < 0 || rect.top > window.innerHeight) el.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   });
-  }
 })();

@@ -1,0 +1,57 @@
+{% extends "manage/base.html" %}
+{% load n_look %}
+{# Your trips, New look: the next departure as a countdown, then each trip as a boarding pass, upcoming first. #}
+
+{% block page_class %}n-trips{% endblock %}
+
+{% block manage_content %}
+<header class="n-hero">
+  <div>
+    <p class="n-label">Planner</p>
+    <h1 class="n-hero__title">Your trips</h1>
+  </div>
+  <div class="n-actions">
+    <a class="btn btn--subtle" href="{% url 'core:changelog' %}">What's new</a>
+    <a class="btn" href="{% url 'manage:imports' %}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Bookings inbox{% if inbox_count %} <span class="n-count">{{ inbox_count }}</span>{% endif %}</a>
+    <a class="btn btn--primary" href="{% url 'manage:trip_create' %}"><i class="n-i n-i--plus" aria-hidden="true"></i>New trip</a>
+  </div>
+</header>
+
+{% with next=trips|soonest %}{% if next %}{% with days=next.start_date|days_until %}
+<a class="n-next" href="{{ next.get_manage_url }}" data-light>
+  <span class="n-next__count">
+    {% if days > 0 %}<span class="n-figure">{{ days }}</span><span class="n-label">day{{ days|pluralize }} to go</span>
+    {% else %}<span class="n-figure">{{ next.start_date|days_until|stringformat:"d"|cut:"-"|add:"1" }}</span><span class="n-label">day of {{ next.duration_days }}: under way</span>{% endif %}
+  </span>
+  <span class="n-next__trip">
+    <span class="n-label">Next departure</span>
+    <span class="n-next__title">{{ next.title }}</span>
+    <span class="n-mono n-dim">{{ next.start_date|date:"D j M Y" }} → {{ next.end_date|date:"D j M Y" }}</span>
+  </span>
+  <span class="n-next__go" aria-hidden="true"><i class="n-i n-i--arrow"></i></span>
+</a>
+{% endwith %}{% endif %}{% endwith %}
+
+{% with ahead=trips|upcoming behind=trips|past %}
+{% if ahead %}
+<section class="n-group" aria-labelledby="ahead">
+  <h2 class="n-rule" id="ahead"><span>Coming up</span><span class="n-mono">{{ ahead|length }}</span></h2>
+  <ol class="n-passes" role="list">{% for trip in ahead %}{% include "n/pass.html" %}{% endfor %}</ol>
+</section>
+{% endif %}
+{% if behind %}
+<section class="n-group" aria-labelledby="behind">
+  <h2 class="n-rule" id="behind"><span>Been</span><span class="n-mono">{{ behind|length }}</span></h2>
+  <ol class="n-passes" role="list">{% for trip in behind %}{% include "n/pass.html" with done=True %}{% endfor %}</ol>
+</section>
+{% endif %}
+{% if not trips %}
+<div class="n-empty" data-light>
+  <i class="n-i n-i--route" aria-hidden="true"></i>
+  <h2>No trips yet</h2>
+  <p class="n-dim">Start one with New trip: its days, transport, stays and budget all hang off it.</p>
+  <a class="btn btn--primary" href="{% url 'manage:trip_create' %}">New trip</a>
+</div>
+{% endif %}
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,26 @@
+{% load n_look %}
+{# One trip on the planner's front page, as a boarding pass: what it is on the left, how far off it is on the stub. #}
+<li>
+  <a class="n-pass{% if done %} n-pass--done{% endif %}" href="{{ trip.get_manage_url }}" data-light>
+    <span class="n-pass__main">
+      <span class="n-pass__top">
+        <span class="n-vis n-vis--{{ trip.visibility }}"><i class="n-i n-i--{% if trip.visibility == 'private' %}lock{% else %}globe{% endif %}" aria-hidden="true"></i>{{ trip.visibility_short }}</span>
+        {% if trip.planning_with %}<span class="n-dim small">with {{ trip.planning_with|join:", " }}</span>{% endif %}
+      </span>
+      <span class="n-pass__title">{{ trip.title }}</span>
+      <span class="n-pass__facts">
+        <span><span class="n-label">From</span><span class="n-mono">{{ trip.start_date|date:"d M y"|upper }}</span></span>
+        <span><span class="n-label">To</span><span class="n-mono">{{ trip.end_date|date:"d M y"|upper }}</span></span>
+        <span><span class="n-label">Days</span><span class="n-mono">{{ trip.duration_days }}</span></span>
+        <span><span class="n-label">Legs</span><span class="n-mono">{{ trip.n_legs }}</span></span>
+      </span>
+    </span>
+    <span class="n-pass__stub" aria-hidden="true">
+      {% with days=trip.start_date|days_until %}
+      {% if done %}<span class="n-pass__big n-dim">{{ trip.end_date|date:"Y" }}</span><span class="n-label">Been</span>
+      {% elif days > 0 %}<span class="n-pass__big">{{ days }}</span><span class="n-label">day{{ days|pluralize }} to go</span>
+      {% else %}<span class="n-pass__big n-live">Now</span><span class="n-label">Under way</span>{% endif %}
+      {% endwith %}
+    </span>
+  </a>
+</li>

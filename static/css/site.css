@@ -3374,7 +3374,7 @@ a.segmented__item { color: var(--text); text-decoration: none; }
 .journey-detail .badge { vertical-align: 0.1em; }
 .booking-note { margin: 0; }
 
-/* ---------- The look switch in the header: Original or New (js/look.js; the New look is css/look-new.css) ---------- */
+/* ---------- The look switch in the header: Original or New (js/look.js; the New look has its own pages, templates/new/) ---------- */
 
 .look-switch {
   position: relative;
@@ -3391,6 +3391,7 @@ a.segmented__item { color: var(--text); text-decoration: none; }
 }
 
 .look-switch[hidden] { display: none; }
+.look-switch[data-going="new"] .look-switch__thumb { transform: translateX(100%); }
 
 .look-switch__option {
   min-block-size: 1.75rem;
@@ -3419,26 +3420,10 @@ a.segmented__item { color: var(--text); text-decoration: none; }
   transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1), background 0.25s ease;
 }
 
-[data-look="new"] .look-switch {
-  border-color: var(--glass-border);
-  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
-}
-
-[data-look="new"] .look-switch__thumb {
-  transform: translateX(100%);
-  background: var(--accent-gradient);
-  box-shadow: var(--accent-glow);
-}
-
-[data-look="new"] .look-switch__option[aria-pressed="true"] { color: #fff; }
-
 @media (prefers-reduced-motion: reduce) {
   .look-switch__thumb { transition: none; }
 }
 
-/* Switching looks: a quick cross-fade where the browser can (js/look.js) */
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 0.28s; }
 
 /* ---------- Map style: Standard or Minimal (js/map-style.js), top right of every map ---------- */
 
@@ -3487,6 +3472,3 @@ a.segmented__item { color: var(--text); text-decoration: none; }
     inset-block-end: var(--space-xs);
   }
 }
-
-/* Only in the New look (css/look-new.css shows it): the trip's map under the Stays and Activities pages. */
-.look-new-only { display: none; }

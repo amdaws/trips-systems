@@ -9,7 +9,7 @@
 {% block content %}
 <div class="container container--wide">
   {% if trip %}
-  <header class="manage-head stack map-rail" data-map-overlay>
+  <header class="manage-head stack">
     <p class="small"><a href="{% url 'manage:dashboard' %}">← All trips</a></p>
     <div class="toolbar">
       <h1 style="font-size: var(--step-3)">{{ trip.title }}</h1>
@@ -35,7 +35,7 @@
   {% endif %}
 
   {% if messages %}
-  <ul class="messages map-rail">
+  <ul class="messages">
     {% for message in messages %}<li class="alert alert--{{ message.tags }}">{{ message }}</li>{% endfor %}
   </ul>
   {% endif %}

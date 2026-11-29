@@ -19,7 +19,7 @@
   }
 
   function isDark() {
-    if (root.getAttribute("data-look") === "new") return true;   // the New look (css/look-new.css) is always dark
+    if (root.getAttribute("data-look") === "new") return true;   // the New look (css/n.css) is always dark
     var theme = chosen();
     return theme === "auto" ? deviceDark.matches : theme === "dark";
   }

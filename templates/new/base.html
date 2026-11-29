@@ -1,0 +1,53 @@
+{% load static %}<!doctype html>
+{# The New look's frame (core/looks.py). Pages without a New layout of their own are drawn inside it from the Original's templates. #}
+<html lang="en-AU" data-look="new" data-look-path="{{ look_cookie_path }}">
+<head>
+  <meta charset="utf-8">
+  {% if hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{% endif %}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ site.name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ site.tagline }}{% endblock %}">
+  <meta name="theme-color" content="#050506">
+  {% include "_look_head.html" %}
+  {% if hub_mode %}<link rel="stylesheet" href="/kit/fonts/lexend.css"><link rel="stylesheet" href="/kit/fonts/b612.css">{% endif %}{# the Hub's own typefaces #}
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/n.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="n {% block body_class %}{% endblock %}">
+  <svg class="n-defs" aria-hidden="true" focusable="false" width="0" height="0"><filter id="n-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>
+  <div class="n-sky" aria-hidden="true"><span></span><span></span></div>
+
+  <header class="n-top" data-map-overlay>
+    <a class="n-mark" href="{% url 'core:home' %}"><span class="n-mark__beacon" aria-hidden="true"></span><span class="n-mark__word">{{ site.name }}</span></a>
+    {% with current=request.resolver_match.view_name %}
+    <nav class="n-top__nav" aria-label="Main">
+      <a href="{% url 'core:journey' %}"{% if current == 'core:journey' %} aria-current="page"{% endif %}>Journey</a>
+      {% if user.is_staff or hub_kit %}<a href="{% url 'manage:dashboard' %}"{% if current|slice:":7" == 'manage:' %} aria-current="page"{% endif %}>Planner</a>{% endif %}
+    </nav>
+    {% endwith %}
+    <div class="n-top__end">
+      {% if not hub_kit and user.is_staff %}<span class="n-who" title="Signed in as {{ user.get_full_name|default:user.get_username }}">{{ user_initials }}</span>{% endif %}
+      <div class="look-switch" role="group" aria-label="Website look" hidden>
+        <button type="button" class="look-switch__option" data-look-choice="original" aria-pressed="false">Original</button>
+        <button type="button" class="look-switch__option" data-look-choice="new" aria-pressed="true">New</button>
+        <span class="look-switch__thumb" aria-hidden="true"></span>
+      </div>
+    </div>
+  </header>
+
+  {% block bar %}{% endblock %}
+
+  <main id="main" class="n-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="n-foot">
+    <p>&copy; {% now "Y" %} Aaron Daws · <a href="{% url 'core:legals' %}">Legals</a> · <a href="{% url 'core:changelog' %}">What's new</a></p>
+    {% block footer_extra %}{% endblock %}
+  </footer>
+  <script src="{% static 'js/theme.js' %}"></script>
+  <script src="{% static 'js/look.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

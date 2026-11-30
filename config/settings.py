@@ -1,5 +1,5 @@
 """
-Django settings for trips.aarondaws.com.au.
+Django settings for the Trip Planner (one of the Hub's apps; on its own without HUB_MODE).
 
 Production values come from environment variables, loaded by systemd from
 /etc/trips/trips.env (see deploy/trips.env.example). Run locally with
@@ -323,8 +323,11 @@ TRIP_EMAIL_DOMAIN = os.environ.get("TRIP_EMAIL_DOMAIN", "").strip().lower()
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = os.environ.get("TRIPS_CLAUDE_MODEL", "") or "claude-haiku-5-5"
 
-SITE_NAME = "Aaron Daws Trips"
-SITE_TAGLINE = "Travel plans, places and notes by Aaron Daws."
+SITE_NAME = "Trip Planner"
+SITE_TAGLINE = "Plan the trips ahead: transport, stays, days and budget."
+# Where the Legals page tells people to write about privacy, the terms or a trip page. Empty: it says to ask the person
+# who shared the page, or the site's administrator.
+CONTACT_EMAIL = os.environ.get("TRIPS_CONTACT_EMAIL", "").strip()
 
 # Written by deploy.sh with the deploy time (UTC); the change log shows it in AEST.
 DEPLOYED_AT_FILE = os.environ.get("DJANGO_DEPLOYED_AT_FILE", BASE_DIR / "DEPLOYED_AT")

@@ -13,7 +13,7 @@ from . import nights
 from .models import Place
 from .presenters import leg_times, show_leg
 
-DOMAIN = "trips.aarondaws.com.au"
+DOMAIN = "trip-planner.127.technology"   # the end of each event's UID
 
 
 def _escape(text):
@@ -62,7 +62,7 @@ def build(trip, private=False, full=False):
     the secret link (full) the private ones too, and the owner's own feed (private) everything."""
     full = full or private
     lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aaron Daws Trips//Journey planner//EN",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Trip Planner//Journey planner//EN",
         "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{_escape(trip.title)}",
     ]
 

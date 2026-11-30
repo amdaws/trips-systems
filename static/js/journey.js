@@ -621,10 +621,10 @@
       return out.join("\r\n");
     }
     function calendarFile(option) {
-      var steps = option.legs.map(legLine).concat(["Arrive " + option.arrive, "", "Planned with the journey planner at trips.aarondaws.com.au/journey/. Check the operator's app or signs before you travel."]);
+      var steps = option.legs.map(legLine).concat(["Arrive " + option.arrive, "", "Planned with the journey planner at " + location.host + location.pathname + ". Check the operator's app or signs before you travel."]);
       var lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aaron Daws Trips//Journey planner//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-        "BEGIN:VEVENT", "UID:" + Date.now().toString(36) + Math.random().toString(36).slice(2) + "@trips.aarondaws.com.au",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Trip Planner//Journey planner//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VEVENT", "UID:" + Date.now().toString(36) + Math.random().toString(36).slice(2) + "@" + location.host,
         "DTSTAMP:" + utcStamp(new Date()), "DTSTART:" + utcStamp(new Date(option.leave_at)), "DTEND:" + utcStamp(new Date(option.arrive_at)),
         "SUMMARY:" + icsText(optionTitle(option)), "LOCATION:" + icsText(state.from.label), "DESCRIPTION:" + icsText(steps.join("\n")),
         "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY", "DESCRIPTION:" + icsText("Time to leave for " + state.to.label), "END:VALARM",

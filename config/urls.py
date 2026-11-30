@@ -4,7 +4,7 @@ from django.urls import include, path
 
 from journeys import inbound
 
-admin.site.site_header = "Aaron Daws Trips"
+admin.site.site_header = "Trip Planner"
 admin.site.site_title = "Trips admin"
 admin.site.index_title = "Back office"
 

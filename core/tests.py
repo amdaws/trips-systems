@@ -9,7 +9,8 @@ from django.urls import reverse
 class PageTests(TestCase):
     def test_home_page_says_under_development(self):
         response = self.client.get(reverse("core:home"))
-        self.assertContains(response, "Aaron Daws Trips")
+        self.assertContains(response, "Trip Planner")
+        self.assertNotContains(response, "Aaron Daws")
         self.assertContains(response, "This page is under development.")
 
     def test_legals_page(self):
@@ -22,8 +23,16 @@ class PageTests(TestCase):
         self.assertContains(response, "deleted automatically after 30 days")
         self.assertContains(response, "laws of Queensland")
         self.assertContains(response, "no affiliate links")
-        self.assertContains(response, 'href="mailto:privacy@aarondaws.com.au"')
+        self.assertContains(response, "ask the person who shared the page with you")
+        self.assertNotContains(response, "mailto:")
+        self.assertNotContains(response, "Aaron Daws")
         self.assertNotContains(response, "This page is under development.")
+
+    def test_legals_page_gives_the_contact_address_when_one_is_set(self):
+        with self.settings(CONTACT_EMAIL="privacy@example.test"):
+            response = self.client.get(reverse("core:legals"))
+        self.assertContains(response, 'href="mailto:privacy@example.test"')
+        self.assertNotContains(response, "ask the person who shared the page with you")
 
     def test_places_and_about_are_gone(self):
         for path in ("/places/", "/about/"):
@@ -49,7 +58,7 @@ class PageTests(TestCase):
 
     def test_csp_reports_are_logged(self):
         report = {"csp-report": {"violated-directive": "script-src", "blocked-uri": "https://evil.example/x.js",
-                                 "document-uri": "https://trips.aarondaws.com.au/"}}
+                                 "document-uri": "https://app.127.technology/apps/planner/"}}
         with self.assertLogs("core.views", "WARNING") as logs:
             response = self.client.post("/csp-report/", json.dumps(report), content_type="application/csp-report")
         self.assertEqual(response.status_code, 204)

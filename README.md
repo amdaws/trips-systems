@@ -1,6 +1,6 @@
 # trips.aarondaws.com.au
 
-Django 6.1 journey planner for Aaron Daws Trips.
+Django 6.1 trip and journey planner: the Hub's Trip Planner.
 
 - **Public site:** the home page lists published trips (or shows "in development"
   when there are none). Each trip page has a route map (flights, trains on real

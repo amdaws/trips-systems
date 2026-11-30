@@ -10,7 +10,7 @@
 at = 2026-10-25T16:03:00+11:00
 title = "The site goes live"
 items = [
-  { category = "new", area = "Site", text = "travels.aarondaws.com.au is live over HTTPS, served through Cloudflare with certificates that renew automatically." },
+  { category = "new", area = "Site", text = "The site is live over HTTPS, served through Cloudflare with certificates that renew automatically." },
 ]
 
 [[release]]
@@ -382,9 +382,9 @@ items = [
 
 [[release]]
 at = 2026-10-28T23:01:00+10:00
-title = "A new address: trips.aarondaws.com.au"
+title = "A new address and name"
 items = [
-  { category = "improved", area = "Site", text = "The site moved to trips.aarondaws.com.au and is now called Aaron Daws Trips. The old travels.aarondaws.com.au address no longer works, so update any bookmarks, shared links or calendar subscriptions." },
+  { category = "improved", area = "Site", text = "The site moved to a new address and has a new name. The old address no longer works, so update any bookmarks, shared links or calendar subscriptions." },
 ]
 
 [[release]]

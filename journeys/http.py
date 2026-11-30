@@ -9,7 +9,7 @@ import urllib.request
 
 log = logging.getLogger(__name__)
 
-USER_AGENT = "AaronDawsTrips/1.0 (+https://trips.aarondaws.com.au)"
+USER_AGENT = "TripPlanner/1.0 (+https://app.127.technology/planner)"
 
 # Public Overpass API servers (OpenStreetMap data), tried in order.
 OVERPASS_SERVERS = [

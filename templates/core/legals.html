@@ -24,7 +24,7 @@
 
       <section class="legal__part" aria-labelledby="privacy">
         <h2 id="privacy">Privacy policy</h2>
-        <p>{{ site.name }} is a personal, non-commercial travel site run by Aaron Daws from Queensland, Australia. This policy explains what the site records when you visit and what it does with it. It's a small personal site that may not be covered by the <i>Privacy Act 1988</i> (Cth), but it aims to follow the Australian Privacy Principles anyway.</p>
+        <p>{{ site.name }} is a free, non-commercial trip planner, one of the apps on a small private site run from Queensland, Australia. This policy explains what the site records when you visit and what it does with it. It's a small private site that may not be covered by the <i>Privacy Act 1988</i> (Cth), but it aims to follow the Australian Privacy Principles anyway.</p>
 
         <div class="legal__short">
           <h3 id="privacy-short">The short version</h3>
@@ -107,7 +107,7 @@
         <p>These terms apply to anyone using {{ site.name }}, including the trip pages and the journey planner. By using the site you agree to them. If you don't agree, please don't use the site.</p>
 
         <h3 id="terms-site">The site</h3>
-        <p>This is a free, personal, non-commercial site run by Aaron Daws. It's provided as it is, and any part of it, including the journey planner, may be changed, paused or removed at any time without notice.</p>
+        <p>This is a free, non-commercial site. It's provided as it is, and any part of it, including the journey planner, may be changed, paused or removed at any time without notice.</p>
 
         <h3 id="terms-travel">Travel information</h3>
         <p>Everything on this site is general information for planning only. It isn't travel advice. Much of it comes from other organisations or is worked out automatically, so it may be incomplete, wrong or out of date. That includes:</p>
@@ -125,7 +125,7 @@
           <li>Driving routes and times don't allow for live traffic, roadworks, closures or turning restrictions.</li>
           <li>Step-free journeys only use stops that the operator's own data marks as accessible, and that data can be incomplete.</li>
           <li>China trains beyond the 15 days that 12306 is selling are estimated from the same day of an earlier week.</li>
-          <li>Trip pages describe Aaron's own plans, which may change. They aren't recommendations.</li>
+          <li>Trip pages describe the plans of the people who made them, which may change. They aren't recommendations.</li>
         </ul>
         <p>Always check with the transport operator, venue or other official source before you travel. For safety advice, see <a href="https://www.smartraveller.gov.au/">Smartraveller</a>.</p>
 
@@ -148,10 +148,10 @@
         </ul>
 
         <h3 id="terms-content">Content and copyright</h3>
-        <p>Unless another source is credited, the text, photos and design of this site are © Aaron Daws. You're welcome to link to any page and to share pages and journeys for personal use. Please don't copy or republish substantial parts of the site without permission. Maps, timetables and other data belong to their providers and are used under the licences listed under <a href="#credits">Credits</a>.</p>
+        <p>Unless another source is credited, the text and photos on a trip page belong to the people who planned that trip. You're welcome to link to any page and to share pages and journeys for personal use. Please don't copy or republish substantial parts of the site without permission. Maps, timetables and other data belong to their providers and are used under the licences listed under <a href="#credits">Credits</a>.</p>
 
         <h3 id="terms-liability">Liability</h3>
-        <p>As far as the law allows, Aaron Daws isn't liable for any loss, cost or damage from using the site, or from relying on anything on it. That includes indirect or consequential loss, missed connections and changed travel plans.</p>
+        <p>As far as the law allows, the people who run this site aren't liable for any loss, cost or damage from using the site, or from relying on anything on it. That includes indirect or consequential loss, missed connections and changed travel plans.</p>
         <p>Nothing in these terms excludes, restricts or changes any right or remedy you have under the Australian Consumer Law, or any other law, that can't lawfully be excluded.</p>
 
         <h3 id="terms-law">Governing law</h3>
@@ -208,7 +208,7 @@
 
       <section class="legal__part" aria-labelledby="contact">
         <h2 id="contact">Contact</h2>
-        <p>For anything about privacy, these terms or the site's content, email <a href="mailto:privacy@aarondaws.com.au">privacy@aarondaws.com.au</a>.</p>
+        <p>For anything about privacy, these terms or the site's content, {% if site.contact_email %}email <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% else %}ask the person who shared the page with you or, if you have an account here, the site's administrator{% endif %}.</p>
       </section>
     </article>
   </div>

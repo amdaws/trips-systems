@@ -30,6 +30,14 @@ class PageTests(TestCase):
         self.assertNotContains(response, "Aaron Daws")
         self.assertNotContains(response, "This page is under development.")
 
+    def test_legals_page_names_who_runs_it_and_in_the_hub_links_to_the_hubs_legals(self):
+        response = self.client.get(reverse("core:legals"))
+        self.assertContains(response, "run by 127 Technology")
+        self.assertNotContains(response, "The Hub's own")
+        with self.settings(HUB_MODE=True, HUB_PROXY_KEY="k" * 40):
+            response = self.client.get(reverse("core:legals"))
+        self.assertContains(response, 'The Hub\'s own <a href="/legals/">Legals</a>')
+
     def test_legals_page_gives_the_contact_address_when_one_is_set(self):
         with self.settings(CONTACT_EMAIL="privacy@example.test"):
             response = self.client.get(reverse("core:legals"))

@@ -20,7 +20,9 @@ class PageTests(TestCase):
         for section in ("privacy", "terms", "credits", "contact"):
             self.assertContains(response, f'id="{section}"')
             self.assertContains(response, f'href="#{section}"')  # in the contents list
-        self.assertContains(response, "deleted automatically after 30 days")
+        self.assertContains(response, "the oldest entries are deleted automatically")
+        self.assertContains(response, "can be opened only by the people planning it")
+        self.assertNotContains(response, "owner")
         self.assertContains(response, "laws of Queensland")
         self.assertContains(response, "no affiliate links")
         self.assertContains(response, "ask the person who shared the page with you")

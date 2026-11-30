@@ -10,7 +10,7 @@
       <header class="legal__head">
         <p class="eyebrow">Legals</p>
         <h1>Legals</h1>
-        <p class="page-intro">How this site handles your information, the terms for using it, and where its maps and data come from. Last updated <time datetime="2026-11-15">15 November 2026</time>.</p>
+        <p class="page-intro">How this site handles your information, the terms for using it, and where its maps and data come from. Last updated <time datetime="2026-11-30">30 November 2026</time>.</p>
         <nav class="legal__toc" aria-label="On this page">
           <p class="small muted">On this page</p>
           <ol>
@@ -24,14 +24,15 @@
 
       <section class="legal__part" aria-labelledby="privacy">
         <h2 id="privacy">Privacy policy</h2>
-        <p>{{ site.name }} is a free, non-commercial trip planner, one of the apps on a small private site run from Queensland, Australia. This policy explains what the site records when you visit and what it does with it. It's a small private site that may not be covered by the <i>Privacy Act 1988</i> (Cth), but it aims to follow the Australian Privacy Principles anyway.</p>
+        <p>{{ site.name }} is a free, non-commercial trip planner, one of the apps on the Hub, a small private site run from Queensland, Australia. This policy explains what the site records when you visit or plan a trip here, and what it does with it. It's a small private site that may not be covered by the <i>Privacy Act 1988</i> (Cth), but it aims to follow the Australian Privacy Principles anyway.</p>
 
         <div class="legal__short">
           <h3 id="privacy-short">The short version</h3>
           <ul>
-            <li>You don't need an account, and there are no visitor cookies, analytics, advertising or tracking.</li>
-            <li>The server keeps a standard access log (including your IP address) for 30 days, then deletes it.</li>
+            <li>You don't need an account to read a trip page or use the journey planner, and there's no analytics, advertising or tracking.</li>
+            <li>The server keeps a standard access log (including your IP address) for a few weeks, then deletes it.</li>
             <li>If you share your location with the journey planner, it's used for that one search and never stored, logged or passed on.</li>
+            <li>If you plan trips here, each trip is seen only by the people planning it and anyone they share it with.</li>
             <li>Nothing about you is sold, rented or shared for marketing.</li>
           </ul>
         </div>
@@ -44,8 +45,8 @@
           <li>the page or file asked for</li>
           <li>the standard details your browser sends with every request, such as the browser and device type, your language and the page that linked here</li>
         </ul>
-        <p>The log is used only to keep the site secure and working, for example to spot abuse or fix a fault. It isn't used to build a profile of you. A new log is started each day and logs are <strong>deleted automatically after 30 days</strong>.</p>
-        <p>The site also keeps a technical error log of what went wrong and on which page, but not who you are.</p>
+        <p>The log is used only to keep the site secure and working, for example to spot abuse or fix a fault. It isn't used to build a profile of you. The log has a size limit: <strong>the oldest entries are deleted automatically</strong> as new ones arrive, which at the site's usual traffic is after two to three weeks.</p>
+        <p>The site also keeps a technical error log of what went wrong and on which page, but not who you are. For people with an account, the Hub keeps a record of account events, such as signing in and invitations, so its administrators can keep accounts safe.</p>
         <p>To keep the journey planner within its fair-use limits, each visitor's searches are counted for one minute, in the server's memory only. The count is kept under a scrambled, one-way form of the IP address, and it's forgotten within about a minute.</p>
 
         <h3 id="privacy-location">Your location and the journey planner</h3>
@@ -66,19 +67,21 @@
         <p><strong>Add to calendar</strong> builds the calendar file on your own device.</p>
 
         <h3 id="privacy-cookies">Cookies and storage on your device</h3>
-        <p>The site sets <strong>no cookies</strong> for visitors. Your browser may keep two optional settings on your device:</p>
+        <p>The site sets <strong>no cookies</strong> for visitors, except one you choose: if you switch between the Original and New looks, a small cookie remembers which one to show. Your browser may also keep two optional settings on your device:</p>
         <ul>
           <li>your choice of light or dark theme</li>
           <li>your journey planner choices, if you tick <strong>Remember my choices</strong></li>
         </ul>
-        <p>These settings stay on your device and are never sent to the site. Clearing this site's data in your browser removes them. Signing in, which only the site's owner does, uses a session cookie and a security cookie.</p>
+        <p>These settings stay on your device and are never sent to the site. Clearing this site's data in your browser removes them.</p>
+        <p>People who plan trips here sign in through the Hub, which uses its own sign-in cookies, and the planner adds a session cookie and a security cookie. For them, the look and the light or dark choice are kept with their account instead, so they follow them to other devices.</p>
 
         <h3 id="privacy-services">Services that see your visit</h3>
         <ul>
           <li><strong>Cloudflare</strong> sits in front of the site to protect it and make it faster, so every request passes through Cloudflare's worldwide network, which sees your IP address and request. If Cloudflare needs to check you're not a bot, it may set a security cookie of its own. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
           <li><strong>Map images</strong> load straight from <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'s tile servers, and on trip maps from <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>. Like any website, those servers see your IP address and which part of the map you're looking at. See the <a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation's privacy policy</a>.</li>
           <li><strong>The Minimal map style</strong>, if you pick it on a map, loads the same OpenStreetMap data from <a href="https://openfreemap.org/">OpenFreeMap</a>'s servers instead, which likewise see your IP address and which part of the map you're looking at.</li>
-          <li><strong>Hosting:</strong> the site and its logs are kept on a server in Sydney, Australia (Amazon Web Services).</li>
+          <li><strong>Hosting:</strong> the site, its logs and the trips planned on it are kept on Oracle Cloud servers in Australia. Nightly backups are locked (encrypted) and the last 14 are kept.</li>
+          <li><strong>Email:</strong> the Hub's emails, such as invitations and password resets, are sent through <a href="https://www.mailgun.com/">Mailgun</a>, which sees the address each one goes to. See <a href="https://www.mailgun.com/legal/privacy-policy/">Mailgun's privacy policy</a>.</li>
         </ul>
         <p>Links to other websites, such as booking sites and transport operators, take you to sites with their own privacy policies.</p>
 
@@ -91,11 +94,13 @@
           <li>flight or train numbers</li>
         </ul>
         <p>Times on them are rounded. While a flight shown on a trip page is in the air, the page also shows where the plane is (from <a href="https://adsb.lol/">adsb.lol</a>), still without its flight number. Trips that hide their dates don't show this to visitors.</p>
-        <p>The private planner behind the site holds the owner's own bookings and travel documents, and only the owner can open it. To show things like weather, flight paths and timetables, the planner sends places, dates and flight numbers to the services listed under <a href="#credits">Credits</a>, but never anything about visitors. When the owner adds a booking confirmation or a booking page to the planner, its text can be sent to Anthropic's Claude API to read the details from it. The owner can also ask Claude to review a trip's plan (its days, places, times and activities, without booking numbers, names, hotels or costs) and to draft the guide to a stop from the place's name and position. Each guide is checked by the owner before it's published.</p>
+        <p>The planner behind the site is private. It holds the bookings, costs, notes and travel documents of the people who plan trips here, and each trip can be opened only by the people planning it: whoever started it and anyone they asked to plan it with them. They can also share a trip with a secret link, which shows its details to anyone who has the link. The site's administrators, who look after the server and its backups, can reach what's stored, but the planner never shows anyone's trips to anyone else.</p>
+        <p>To show things like weather, flight paths and timetables, the planner sends places, dates and flight numbers to the services listed under <a href="#credits">Credits</a>, but never anything about visitors. When someone planning a trip adds a booking confirmation or a booking page (pasted in, uploaded, or emailed to the trip's own address), its text can be sent to Anthropic's Claude API to read the details from it. They can also ask Claude to review a trip's plan (its days, places, times and activities, without booking numbers, names, hotels or costs) and to draft the guide to a stop from the place's name and position. Each guide is checked by the people planning the trip before it's published.</p>
         <p>If you're mentioned on a trip page and would like something changed or removed, please get in touch.</p>
 
         <h3 id="privacy-rights">Your choices</h3>
-        <p>You can ask what information the site holds about you, and ask for it to be corrected or deleted. As the site holds almost nothing about visitors, this usually means access-log entries. To find yours, include roughly when you visited and your IP address if you know it. You'll get a reply within 30 days.</p>
+        <p>You can ask what information the site holds about you, and ask for it to be corrected or deleted. As the site holds almost nothing about visitors, for them this usually means access-log entries. To find yours, include roughly when you visited and your IP address if you know it. You'll get a reply within 30 days.</p>
+        <p>If you plan trips here, the site also holds your name and email address from your Hub account, the trips you plan and everything added to them. You can change or delete what you've added at any time: whoever started a trip can delete it, and anyone else planning it can stop planning it. The Hub's Account page lets you download a copy of what the Hub keeps about your account. To have your account and your trips deleted, ask the site's administrator.</p>
         <p>If you're not happy with how a privacy concern was handled, you can contact the <a href="https://www.oaic.gov.au/">Office of the Australian Information Commissioner</a>.</p>
 
         <h3 id="privacy-changes">Changes to this policy</h3>
@@ -108,6 +113,9 @@
 
         <h3 id="terms-site">The site</h3>
         <p>This is a free, non-commercial site. It's provided as it is, and any part of it, including the journey planner, may be changed, paused or removed at any time without notice.</p>
+
+        <h3 id="terms-planning">Planning trips here</h3>
+        <p>Accounts are by invitation from the site's administrator. If you plan trips here, you're responsible for what you add and for what you choose to publish or share. Please only publish photos and details you have the right to share, and only add other people to a trip, as fellow planners or as travellers, with their agreement.</p>
 
         <h3 id="terms-travel">Travel information</h3>
         <p>Everything on this site is general information for planning only. It isn't travel advice. Much of it comes from other organisations or is worked out automatically, so it may be incomplete, wrong or out of date. That includes:</p>

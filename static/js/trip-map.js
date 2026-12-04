@@ -162,7 +162,7 @@
   var animLayer = L.layerGroup().addTo(map);
 
   // The light pulse (New look only): a short comet of light, brightest at its head, runs along each route in the
-  // direction of travel, all routes together, every 5.2 seconds. Each pulse is three strokes over the route (tail to
+  // direction of travel, all routes together, every 9 seconds. Each pulse is three strokes over the route (tail to
   // head), each a single dash whose path is measured as 1 (pathLength), so a pulse takes the same time on a short train
   // ride as on a long flight. It never takes a click, follows the picked journey and filters like its route, rests while
   // the page is hidden, and is left out for anyone whose device asks for less motion. By night it is white; by day,
@@ -170,7 +170,7 @@
   var PULSE = document.documentElement.getAttribute("data-look") === "new" &&
     !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var PULSE_PARTS = [{ length: 0.16, opacity: 0.22 }, { length: 0.09, opacity: 0.5 }, { length: 0.035, opacity: 0.95 }];
-  var PULSE_MS = 5200;
+  var PULSE_MS = 9000;   // about 7 s along a route, then a short rest (5200 until Aaron asked for it slower, 5 Dec 2026)
   var pulsesById = {};
   function pulseColour() { return isDark() ? "#ffffff" : colour("--red") || "#e0233d"; }
   function pulseLine(path, weight) {

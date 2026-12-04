@@ -1302,6 +1302,13 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .railmap { filter: hue-rotate(-20deg) saturate(1.4); }
 .leaflet-container { background: var(--map-sea); font-family: var(--font); }
 @media (min-width: 56rem) { .leaflet-overlay-pane svg { filter: url(#n-glow); } }
+/* The trail of light (js/trip-map.js): each route drawn wide in its own colour in a pane of its own, under the routes, then
+   blurred, so it lies on the map like light; it gathers into a pool of red at each overnight city. By night it adds light
+   to the map (screen); by day it is a softer tint. The script dims the pane when zoomed in on a city. */
+.leaflet-trail-pane { mix-blend-mode: screen; transition: opacity 0.3s ease; }
+.leaflet-trail-pane svg { max-width: none !important; max-height: none !important; filter: blur(8px); }   /* as Leaflet does for its own route pane */
+[data-scheme="light"] .leaflet-trail-pane { mix-blend-mode: normal; }
+[data-scheme="light"] .leaflet-trail-pane svg { filter: blur(8px) saturate(1.15); opacity: 0.4; }
 .leaflet-bar, .leaflet-touch .leaflet-bar, .leaflet-control-layers, .leaflet-touch .leaflet-control-layers { overflow: hidden; border: 1px solid var(--hair-2) !important; border-radius: 12px !important; background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--lift) !important; color: var(--ink); }
 .leaflet-bar a, .leaflet-touch .leaflet-bar a { inline-size: 2.2rem !important; block-size: 2.2rem !important; line-height: 2.2rem !important; border-color: var(--hair) !important; background: transparent; color: var(--ink); }
 .leaflet-bar a:hover { background: var(--fill-2); color: var(--ink-0); }

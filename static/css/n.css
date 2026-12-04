@@ -128,7 +128,6 @@ code { padding: 0.05em 0.4em; border: 1px solid var(--hair-2); border-radius: 5p
 img, svg { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute !important; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.n-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 
 a { color: var(--red-2); text-decoration-color: rgb(255 115 128 / 0.35); text-underline-offset: 0.2em; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
 a:hover { color: var(--red-3); text-decoration-color: currentColor; }
@@ -1301,7 +1300,6 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .basemap .leaflet-tile { width: 256.5px !important; height: 256.5px !important; mix-blend-mode: normal; }   /* no hairline seams under the filter */
 .railmap { filter: hue-rotate(-20deg) saturate(1.4); }
 .leaflet-container { background: var(--map-sea); font-family: var(--font); }
-@media (min-width: 56rem) { .leaflet-overlay-pane svg { filter: url(#n-glow); } }
 .leaflet-bar, .leaflet-touch .leaflet-bar, .leaflet-control-layers, .leaflet-touch .leaflet-control-layers { overflow: hidden; border: 1px solid var(--hair-2) !important; border-radius: 12px !important; background: var(--glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--lift) !important; color: var(--ink); }
 .leaflet-bar a, .leaflet-touch .leaflet-bar a { inline-size: 2.2rem !important; block-size: 2.2rem !important; line-height: 2.2rem !important; border-color: var(--hair) !important; background: transparent; color: var(--ink); }
 .leaflet-bar a:hover { background: var(--fill-2); color: var(--ink-0); }

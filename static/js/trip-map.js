@@ -8,8 +8,8 @@
  * While a flight is in the air, the plane is shown where adsb.lol last heard it, with the
  * path flown so far (or an estimated position when it's out of receiver range).
  *
- * In the New look a soft trail of light runs under every route, in that route's own colour, and gathers into a pool of
- * light at each overnight city, as on Travelog's globe (Aaron, 5 Dec 2026). The Original look has none.
+ * In the New look a pulse of white light runs along every route, from where it starts to where it ends, every few
+ * seconds, as on Travelog's globe (Aaron, 5 Dec 2026). The Original look has none.
  *
  * window.tripMap lets the trip page drive the map: select a journey, open a day,
  * filter by transport type, or fade everything but one day. A click on a line
@@ -120,48 +120,6 @@
   map.on("focus click", function () { map.scrollWheelZoom.enable(); });
   L.control.zoom({ position: "topright" }).addTo(map);
 
-  // The trail of light (New look only): drawn wide in its own pane, between the base map (150 to 200) and the routes
-  // (400), which n.css blurs and lets shine onto the map. It never takes a click. Zoomed right in on a city it dims, so
-  // the streets under it stay readable.
-  var GLOW = document.documentElement.getAttribute("data-look") === "new";
-  var trailRenderer = null;
-  if (GLOW) {
-    var trailPane = map.createPane("trail");
-    trailPane.style.zIndex = 350;
-    trailPane.style.pointerEvents = "none";
-    trailRenderer = L.svg({ pane: "trail", padding: 0.6 });   // drawn well past the edges, so the blur never shows a seam
-    var dimTrail = function () {
-      var z = map.getZoom();
-      trailPane.style.opacity = z >= 15 ? 0.35 : z >= 13 ? 0.55 : z >= 11 ? 0.8 : 1;
-    };
-    map.on("zoomend", dimTrail);
-    map.whenReady(dimTrail);
-  }
-  // Each route's light is two strokes, blurred together: a wide faint halo and a narrower bright core.
-  var TRAIL = [{ weight: 36, opacity: 0.32 }, { weight: 13, opacity: 0.9 }];
-  function trailStyle(approx, boost, extra) {   // boost: 1 as drawn, more for the picked journey, near 0 when filtered away
-    return TRAIL.map(function (t) {
-      return { weight: t.weight + (extra || 0), opacity: Math.min(1, t.opacity * boost * (approx ? 0.75 : 1)) };
-    });
-  }
-  function trailLine(path, color, approx) {
-    var looks = trailStyle(approx, 1);
-    return looks.map(function (look) {
-      return L.polyline(path, {
-        pane: "trail", renderer: trailRenderer, interactive: false, className: "trail",
-        color: color, weight: look.weight, opacity: look.opacity, lineCap: "round", lineJoin: "round"
-      });
-    });
-  }
-  function trailPool(lat, lon) {
-    var pool = L.circleMarker([lat, lon], {
-      pane: "trail", renderer: trailRenderer, interactive: false, className: "trail-pool",
-      radius: 19, stroke: false, fillColor: colour("--red") || "#ff3b4e", fillOpacity: 0.9
-    });
-    recolour.push(function () { pool.setStyle({ fillColor: colour("--red") || "#ff3b4e" }); });
-    return pool;
-  }
-
   // OpenStreetMap's standard tiles, turned light grey by CSS (.basemap) so the coloured routes stand out; or the same
   // data in the Minimal style, when that is picked on the map (js/map-style.js).
   var standardTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -202,9 +160,45 @@
   });
 
   var animLayer = L.layerGroup().addTo(map);
+
+  // The light pulse (New look only): a short comet of light, brightest at its head, runs along each route in the
+  // direction of travel, all routes together, every 5.2 seconds. Each pulse is three strokes over the route (tail to
+  // head), each a single dash whose path is measured as 1 (pathLength), so a pulse takes the same time on a short train
+  // ride as on a long flight. It never takes a click, follows the picked journey and filters like its route, rests while
+  // the page is hidden, and is left out for anyone whose device asks for less motion. By night it is white; by day,
+  // when white would vanish into the pale map, it is the New look's red.
+  var PULSE = document.documentElement.getAttribute("data-look") === "new" &&
+    !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var PULSE_PARTS = [{ length: 0.16, opacity: 0.22 }, { length: 0.09, opacity: 0.5 }, { length: 0.035, opacity: 0.95 }];
+  var PULSE_MS = 5200;
+  var pulsesById = {};
+  function pulseColour() { return isDark() ? "#ffffff" : colour("--red") || "#e0233d"; }
+  function pulseLine(path, weight) {
+    return PULSE_PARTS.map(function (part) {
+      var stroke = L.polyline(path, {
+        interactive: false, noClip: true, className: "pulse", color: pulseColour(), weight: weight, opacity: part.opacity,
+        lineCap: "round", lineJoin: "round", dashArray: part.length + " 3", dashOffset: "1"
+      });
+      stroke.part = part;
+      stroke.on("add", function () { if (stroke._path) stroke._path.setAttribute("pathLength", "1"); });
+      recolour.push(function () { stroke.setStyle({ color: pulseColour() }); });
+      return stroke;
+    });
+  }
+  var pulseLast = 0;
+  function pulseTick(now) {
+    window.requestAnimationFrame(pulseTick);
+    if (document.hidden || now - pulseLast < 40) return;   // about 25 frames a second is smooth enough, and light on a phone
+    pulseLast = now;
+    var head = (now / PULSE_MS) % 1.25 - 0.1;   // from just before the start to past the end (where the tail fades out), then a rest
+    Object.keys(pulsesById).forEach(function (id) {
+      pulsesById[id].forEach(function (stroke) {
+        if (stroke._path) stroke._path.setAttribute("stroke-dashoffset", String(stroke.part.length - head));   // the dash ends at the head
+      });
+    });
+  }
   var legsById = {};
   var linesById = {};
-  var trailsById = {};
   var layersByDay = {};
   var allPoints = [];
   var view = { leg: null, day: null, filter: "all", scope: "trip" };  // what the page has picked
@@ -222,15 +216,10 @@
         opacity: faded ? 0.12 : chosen ? 1 : leg.approx ? 0.5 : 0.9
       });
       if (chosen || (onDay && view.leg === null)) line.bringToFront();
-      var trail = trailsById[id];   // its light: brighter and wider for the picked journey, nearly out when filtered away
-      if (trail) {
-        var day = onDay && view.leg === null;
-        var looks = trailStyle(leg.approx, faded ? 0.12 : chosen ? 1.5 : day ? 1.25 : 1, chosen ? 10 : day ? 4 : 0);
-        trail.forEach(function (part, i) {
-          part.setStyle(looks[i]);
-          if (chosen || day) part.bringToFront();
-        });
-      }
+      (pulsesById[id] || []).forEach(function (stroke) {   // its pulse: out when filtered away, wider on the picked journey
+        stroke.setStyle({ opacity: faded ? 0 : stroke.part.opacity, weight: line.options.weight + 1 });
+        if (chosen || (onDay && view.leg === null)) stroke.bringToFront();
+      });
     });
   }
 
@@ -291,10 +280,9 @@
       });
       var name = GROUPS[kind] || "Road";
       (groups[name] = groups[name] || L.layerGroup()).addLayer(line);
-      if (GLOW) {
-        var trail = trailsById[leg.id] = trailLine(leg.path, style.color, leg.approx);
-        trail.forEach(function (part) { groups[name].addLayer(part); });
-        recolour.push(function () { trail.forEach(function (part) { part.setStyle({ color: (STYLES[kind] || STYLES.other).color }); }); });
+      if (PULSE) {   // over its route, in the same group, so the layer switch hides both
+        var pulse = pulsesById[leg.id] = pulseLine(leg.path, style.weight + 1);
+        pulse.forEach(function (stroke) { groups[name].addLayer(stroke); });
       }
       (layersByDay[leg.day] = layersByDay[leg.day] || []).push(line);
       allPoints = allPoints.concat(leg.path);
@@ -312,7 +300,6 @@
         placeName(stop.name, stop.local) + "<br>" + esc(stop.dates) + " · " + stop.nights + (stop.nights === 1 ? " night" : " nights")
       );
       stopLayer.addLayer(marker);
-      if (GLOW) stopLayer.addLayer(trailPool(stop.lat, stop.lon));
       stop.days.forEach(function (day) { (layersByDay[day] = layersByDay[day] || []).push(marker); });
       allPoints.push([stop.lat, stop.lon]);
     });
@@ -330,7 +317,6 @@
           }) : L.divIcon({ className: "", html: '<div class="hotel-marker">H</div>', iconSize: [20, 20], iconAnchor: [10, 10] });
           marker = L.marker([stay.lat, stay.lon], { icon: icon, title: stay.label, riseOnHover: true }).bindPopup(hotelPopup(stay));
           hotelLayer.addLayer(marker);
-          if (GLOW && stay.index) hotelLayer.addLayer(trailPool(stay.lat, stay.lon));   // the overnight city, labelled on its hotel
         }
         if (stay.metro && stay.metro.lat != null) {
           var walk = placed ? L.polyline([[stay.lat, stay.lon], [stay.metro.lat, stay.metro.lon]], STYLES.walk) : null;
@@ -719,6 +705,7 @@
     .then(function (response) { return response.json(); })
     .then(function (data) {
       draw(data);
+      if (PULSE) window.requestAnimationFrame(pulseTick);
       if (el.dataset.live) fetchLive();
     })
     .catch(function () { el.textContent = "The map couldn't be loaded. Please refresh the page."; });

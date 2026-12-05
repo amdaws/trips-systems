@@ -3521,3 +3521,7 @@ a.cal__day:focus-visible { outline: 2px solid var(--primary); outline-offset: 1p
 .cal-agenda__plans li { display: flex; align-items: baseline; gap: 0.55rem; }
 .cal-agenda__plans .cal-dot { transform: translateY(-0.05em); }
 .cal-agenda__time { flex: none; min-inline-size: 3.2rem; color: var(--muted); font-family: var(--mono); font-size: var(--step--1); }
+
+/* The Bookings inbox: a booking waiting for review, its tick box beside it (templates/manage/imports.html). */
+.import-row__what { display: flex; align-items: baseline; gap: var(--space-2xs); min-inline-size: 0; }
+.import-row__what .bulk-check { flex: none; transform: translateY(0.1em); }

@@ -1314,6 +1314,35 @@ def imports(request):
 
 
 @staff_required
+@require_POST
+def imports_dismiss(request):
+    """Dismiss bookings waiting for review, from the inbox (Aaron, 5 Dec 2026): one (its own Dismiss: only=<pk>) or the
+    ticked ones (imports=<pk>...). They go to Recently handled as Dismissed, where Put back returns them."""
+    chosen = [request.POST["only"]] if request.POST.get("only") else request.POST.getlist("imports")
+    records = _imports(request.user).filter(pk__in=[int(pk) for pk in chosen if pk.isdigit()], status=BookingImport.Status.NEW)
+    names = [str(record) for record in records]
+    BookingImport.objects.filter(pk__in=[record.pk for record in records]).update(status=BookingImport.Status.DISMISSED)
+    if len(names) == 1:
+        messages.info(request, f"Dismissed {names[0]}. It's under Recently handled if you want it back.")
+    elif names:
+        messages.info(request, f"Dismissed {len(names)} bookings. They're under Recently handled if you want them back.")
+    else:
+        messages.info(request, "Nothing was dismissed: choose a booking waiting for review.")
+    return redirect("manage:imports")
+
+
+@staff_required
+@require_POST
+def import_restore(request, import_pk):
+    """Put a dismissed booking back in Waiting for review."""
+    record = get_object_or_404(_imports(request.user), pk=import_pk, status=BookingImport.Status.DISMISSED)
+    record.status = BookingImport.Status.NEW
+    record.save(update_fields=["status"])
+    messages.success(request, f"Put {record} back in Waiting for review.")
+    return redirect("manage:imports")
+
+
+@staff_required
 def import_review(request, import_pk):
     record = get_object_or_404(_imports(request.user), pk=import_pk)
     trips = Trip.objects.owned_by(request.user)

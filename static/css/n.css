@@ -1928,3 +1928,7 @@ button.cal__day:focus-visible, a.cal__day:focus-visible { outline: 2px solid var
   .cal__dots .cal-dot { inline-size: 5px; block-size: 5px; }
 }
 @media print { .cal { box-shadow: none; } }
+
+/* The Bookings inbox: a booking waiting for review, its tick box beside it (templates/manage/imports.html). */
+.import-row__what { display: flex; align-items: baseline; gap: 0.6rem; min-inline-size: 0; }
+.import-row__what .bulk-check { flex: none; transform: translateY(0.1em); }

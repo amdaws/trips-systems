@@ -13,17 +13,36 @@
 
 <section class="card stack">
   <h2 style="font-size: var(--step-1)">Waiting for review</h2>
+  {% comment %} Dismiss one with its own button, or tick several and dismiss them together (js/manage.js, the bulk bar);
+     dismissed ones go to Recently handled, where Put back returns them (manage_views.imports_dismiss, import_restore). {% endcomment %}
+  {% with count=waiting|length %}
+  <form id="bulk-form" method="post" action="{% url 'manage:imports_dismiss' %}"{% if count > 1 %} class="bulk-bar" data-bulk-bar{% else %} hidden{% endif %}>
+    {% csrf_token %}
+    {% if count > 1 %}
+    <label class="bulk-bar__all"><input type="checkbox" data-bulk-all> <span data-bulk-count>Select all</span></label>
+    <div class="bulk-bar__actions">
+      <button type="submit" class="btn btn--small btn--danger" name="action" value="dismiss" data-bulk-action>Dismiss</button>
+      <button type="button" class="btn btn--small btn--subtle" data-bulk-clear data-bulk-action>Clear</button>
+    </div>
+    <p class="small bulk-bar__note" data-bulk-note aria-live="polite"></p>
+    {% endif %}
+  </form>
   <ul class="list-plain">
     {% for r in waiting %}
-    <li class="row-item">
-      <span><a href="{% url 'manage:import_review' r.pk %}"><strong>{{ r }}</strong></a>
-        <span class="small muted">· {{ r.get_source_display }} · {{ r.received_at|date:"j M, H:i" }}{% if r.trip %} · {{ r.trip }}{% endif %}</span></span>
-      <a class="btn btn--small btn--primary" href="{% url 'manage:import_review' r.pk %}">Review</a>
+    <li class="row-item import-row" data-bulk-row>
+      <span class="import-row__what">{% if count > 1 %}<input type="checkbox" class="bulk-check" form="bulk-form" name="imports" value="{{ r.pk }}" data-bulk-item aria-label="Select {{ r }}">{% endif %}
+        <span><a href="{% url 'manage:import_review' r.pk %}"><strong>{{ r }}</strong></a>
+        <span class="small muted">· {{ r.get_source_display }} · {{ r.received_at|date:"j M, H:i" }}{% if r.trip %} · {{ r.trip }}{% endif %}</span></span></span>
+      <span class="btn-row">
+        <a class="btn btn--small btn--primary" href="{% url 'manage:import_review' r.pk %}">Review</a>
+        <button type="submit" class="btn btn--small" form="bulk-form" name="only" value="{{ r.pk }}" aria-label="Dismiss {{ r }}">Dismiss</button>
+      </span>
     </li>
     {% empty %}
     <li class="small muted">Nothing waiting.</li>
     {% endfor %}
   </ul>
+  {% endwith %}
 </section>
 
 <section class="card card--flat stack" style="--stack: var(--space-2xs)">
@@ -83,7 +102,8 @@
     {% for r in done %}
     <li class="row-item">
       <span><a href="{% url 'manage:import_review' r.pk %}">{{ r }}</a> <span class="small muted">· {{ r.get_status_display }}{% if r.stay or r.leg or r.item %}: {{ r.stay|default:r.leg|default:r.item }}{% endif %}{% if r.trip %} ({{ r.trip }}){% endif %}</span></span>
-      <span class="small muted">{{ r.received_at|date:"j M" }}</span>
+      <span class="btn-row"><span class="small muted">{{ r.received_at|date:"j M" }}</span>
+        {% if r.status == "dismissed" %}<form method="post" action="{% url 'manage:import_restore' r.pk %}">{% csrf_token %}<button type="submit" class="btn btn--small" aria-label="Put {{ r }} back in Waiting for review">Put back</button></form>{% endif %}</span>
     </li>
     {% endfor %}
   </ul>

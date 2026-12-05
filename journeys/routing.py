@@ -73,7 +73,7 @@ def refresh_path(leg, allow_network=True):
               "Tracing was interrupted; drawn as a straight line. Use Retrace to try again.")
         try:
             if leg.mode == Mode.TRAIN:
-                path, source = rail_path(a, b, high_speed=is_high_speed(leg.number)), Source.RAIL
+                path, source = rail_path(a, b, high_speed=leg.is_high_speed), Source.RAIL
             elif leg.mode == Mode.BOAT:
                 path, source = water_path(a, b), Source.WATER
             else:

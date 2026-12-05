@@ -297,7 +297,7 @@ class LegForm(BookingCostMixin, forms.ModelForm):
     class Meta:
         model = Leg
         fields = [
-            "mode", "number", "operator", "origin", "destination", "depart_date", "depart_time", "arrive_date",
+            "mode", "number", "high_speed", "operator", "origin", "destination", "depart_date", "depart_time", "arrive_date",
             "arrive_time", "seat_class", "status", "booking_ref", "url", "public_note", "notes", "visible",
         ]
         widgets = {

@@ -1880,7 +1880,8 @@ body.n-panel .n-page > * { animation: none; }
    a date opens its day panel, over the page's right side (the calendar makes room for it on wide screens). ---------- */
 .cal-dot { display: inline-block; flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--c, var(--ink-3)); box-shadow: 0 0 6px color-mix(in srgb, var(--c, transparent) 55%, transparent); }
 .cal-dot--flight { --c: var(--m-flight); }
-.cal-dot--train, .cal-dot--hsr, .cal-dot--metro { --c: var(--m-train); }
+.cal-dot--hsr { --c: var(--m-hsr); }
+.cal-dot--train, .cal-dot--metro { --c: var(--m-train); }
 .cal-dot--boat, .cal-dot--ferry { --c: var(--m-boat); }
 .cal-dot--road, .cal-dot--bus, .cal-dot--shuttle, .cal-dot--car, .cal-dot--walk, .cal-dot--other { --c: var(--m-road); }
 .cal-dot--item { --c: var(--amber); }

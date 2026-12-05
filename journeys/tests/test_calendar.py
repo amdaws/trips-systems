@@ -35,7 +35,7 @@ class CalendarMonthsTests(TestCase):
         cells = self.cells(presenters.planner_days(self.trip))
         self.assertEqual(cells[date(2027, 1, 1)]["kinds"], ["flight", "item", "stay"])   # the flight, the harbour walk, checking in
         self.assertEqual(cells[date(2027, 1, 1)]["said"], "1 flight, 1 activity, 1 check-in or out")
-        self.assertEqual(cells[date(2027, 1, 2)]["kinds"], ["train", "stay"])   # the hidden plan isn't on it
+        self.assertEqual(cells[date(2027, 1, 2)]["kinds"], ["hsr", "stay"])   # the G388, a high-speed train, in red; the hidden plan isn't on it
         self.assertEqual(cells[date(2027, 1, 3)]["kinds"], [])
         self.assertIsNone(cells[date(2027, 1, 4)]["day"])   # after the trip
 
@@ -133,3 +133,29 @@ class VisitorCalendarTests(TestCase):
     def test_visible_only(self):
         Item.objects.filter(title="Harbour walk").update(visible=False)
         self.assertNotIn("Harbour walk", self.client.get(self.url).content.decode())
+
+
+class HighSpeedTests(TestCase):
+    """Every high-speed train in red (Aaron, 5 Dec 2026): a G, D or C train, or one ticked as high-speed without a number."""
+
+    def setUp(self):
+        self.trip, self.places = sample_trip()
+
+    def test_ticked_without_a_number(self):
+        leg = Leg.objects.create(trip=self.trip, mode=Leg.Mode.TRAIN, origin=self.places["xkl"], destination=self.places["szn"], depart_date=date(2027, 1, 3))
+        self.assertEqual((leg.is_high_speed, leg.mode_class), (False, "train"))
+        leg.high_speed = True
+        self.assertEqual((leg.is_high_speed, leg.mode_class, leg.mode_label), (True, "hsr", "High-speed train"))
+        leg.mode = Leg.Mode.BUS   # only trains
+        self.assertFalse(leg.is_high_speed)
+
+    def test_a_red_dot_on_the_calendar(self):
+        Leg.objects.create(trip=self.trip, mode=Leg.Mode.TRAIN, origin=self.places["xkl"], destination=self.places["szn"],
+                           depart_date=date(2027, 1, 3), high_speed=True)
+        cells = {c["date"]: c for month in presenters.calendar_months(presenters.planner_days(self.trip)) for week in month["weeks"] for c in week}
+        self.assertEqual(cells[date(2027, 1, 3)]["kinds"], ["hsr"])
+        self.assertEqual(cells[date(2027, 1, 3)]["said"], "1 high-speed train")
+
+    def test_the_transport_form_has_it(self):
+        self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
+        self.assertContains(self.client.get(reverse("manage:leg_create", args=[self.trip.pk])), 'name="high_speed"')

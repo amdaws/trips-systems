@@ -411,9 +411,10 @@ def visitor_days(trip, full=False):
 
 
 # The Calendar page (Aaron, 5 Dec 2026): each date of the trip with a dot for each kind of plan on it.
-CALENDAR_KINDS = [("flight", "Flight"), ("train", "Train"), ("boat", "Boat"), ("road", "Road"), ("item", "Activity"), ("stay", "Check in or out")]
-CALENDAR_MODE = {"flight": "flight", "hsr": "train", "train": "train", "metro": "train", "boat": "boat", "ferry": "boat"}
-CALENDAR_WORDS = {"flight": ("flight", "flights"), "train": ("train", "trains"), "boat": ("boat", "boats"), "road": ("drive or ride", "drives and rides"),
+CALENDAR_KINDS = [("flight", "Flight"), ("hsr", "High-speed train"), ("train", "Train"), ("boat", "Boat"), ("road", "Road"), ("item", "Activity"),
+                  ("stay", "Check in or out")]
+CALENDAR_MODE = {"flight": "flight", "hsr": "hsr", "train": "train", "metro": "train", "boat": "boat", "ferry": "boat"}
+CALENDAR_WORDS = {"flight": ("flight", "flights"), "hsr": ("high-speed train", "high-speed trains"), "train": ("train", "trains"), "boat": ("boat", "boats"), "road": ("drive or ride", "drives and rides"),
                   "item": ("activity", "activities"), "stay": ("check-in or out", "check-ins and outs")}
 
 

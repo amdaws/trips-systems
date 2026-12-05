@@ -647,6 +647,7 @@ class Leg(models.Model):
     arrive_date = models.DateField(null=True, blank=True)
     arrive_time = models.TimeField(null=True, blank=True)
     seat_class = models.CharField("class", max_length=50, blank=True)
+    high_speed = models.BooleanField("high-speed train", default=False, help_text="Tick it for a high-speed train whose number you don't know (a G, D or C train number counts by itself): high-speed trains show in red.")
     booking_ref = models.CharField("booking reference", max_length=60, blank=True)
     url = models.URLField("link", max_length=500, blank=True, help_text="The booking or product page (Trip.com, Klook, 12Go…).")
     visible = models.BooleanField("visible on the itinerary", default=True, help_text=VISIBLE_HELP)
@@ -680,8 +681,8 @@ class Leg(models.Model):
 
     @property
     def is_high_speed(self):
-        """G, D and C trains (China's high-speed services), shown in red."""
-        return self.mode == self.Mode.TRAIN and self.number[:1].upper() in ("G", "D", "C")
+        """A train ticked as high-speed, or a G, D or C train (China's high-speed services): shown in red."""
+        return self.mode == self.Mode.TRAIN and (self.high_speed or self.number[:1].upper() in ("G", "D", "C"))
 
     @property
     def mode_class(self):

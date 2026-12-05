@@ -30,8 +30,8 @@ def price(objects, page, plain):
         if money:
             return str(money[0]), money[1]
     for amount_tag, currency_tag in (("product:price:amount", "product:price:currency"), ("og:price:amount", "og:price:currency")):
-        amount = _first(rf'<meta[^>]+(?:property|name)="{amount_tag}"[^>]+content="([^"]+)"', page)
-        currency = _first(rf'<meta[^>]+(?:property|name)="{currency_tag}"[^>]+content="([^"]+)"', page)
+        amount = _first(rf'<meta[^<>]{1,1000}?(?:property|name)="{amount_tag}"[^<>]{1,1000}?content="([^"]{1,3000})"', page)
+        currency = _first(rf'<meta[^<>]{1,1000}?(?:property|name)="{currency_tag}"[^<>]{1,1000}?content="([^"]{1,3000})"', page)
         money = parse_money(f"{currency} {amount}") if amount else None
         if money:
             return str(money[0]), money[1]

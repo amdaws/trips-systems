@@ -1351,7 +1351,8 @@ def import_review(request, import_pk):
             if not problems:
                 messages.success(request, "Saved your changes.")
             return redirect("manage:import_review", record.pk)
-    trip = record.trip
+    # The trip it was matched to, while this person still plans it (someone taken off a trip keeps their own imports, not the trip).
+    trip = trips.filter(pk=record.trip_id).first() if record.trip_id else None
     if request.method == "POST" and request.POST.get("trip", "").isdigit():
         trip = get_object_or_404(trips, pk=request.POST["trip"])
     found = booking_import.parse(record.text, trip, record.subject)

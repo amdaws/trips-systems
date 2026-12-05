@@ -247,12 +247,12 @@ def extract(page, url=""):
     add("email", _first(r'"email"\s*:\s*"([^"@\s]+@[^"\s]+\.[a-z]{2,})"', text))
 
     # Plain text: "Check-in: After 15:00", "check-in starts from 15:00", "Check-out until 11:00".
-    plain = re.sub(r"<[^>]+>", " ", text)
+    plain = re.sub(r"<[^<>]+>", " ", text)
     add("check_in_time", _time(_first(r"check[- ]?in[^0-9\n]{0,40}?(\d{1,2}:\d{2})", plain)))
     add("check_out_time", _time(_first(r"check[- ]?out[^0-9\n]{0,40}?(\d{1,2}:\d{2})", plain)))
     add("email", _first(r"\b([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b", plain))
     add("phone", _first(r"(?:phone|tel(?:ephone)?|contact)\s*[:：]?\s*(\+?\d[\d\s()\-]{6,}\d)", plain))
-    title = _first(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', page) or _first(r"<title>([^<]+)</title>", page)
+    title = _first(r'<meta[^<>]{1,1000}?property="og:title"[^<>]{1,1000}?content="([^"]{1,3000})"', page) or _first(r"<title>([^<]+)</title>", page)
     add("name", re.split(r"\s+[|\-–]\s+", title)[0].strip() if title else "")
     add("address", _first(r"address\s*[:：]\s*([^\n]{8,160})", plain))
     rough = page_details.price(objects, page, plain)  # a listing price: an estimate until it's booked

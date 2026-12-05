@@ -38,7 +38,7 @@ def overpass(query, timeout=200):
     for server in OVERPASS_SERVERS:
         for attempt in range(2):
             try:
-                return _request(server, data={"data": query}, timeout=timeout)
+                answer = _request(server, data={"data": query}, timeout=timeout)
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code in (429, 502, 503, 504):  # busy or briefly down: wait, retry, then try the next server
@@ -49,4 +49,12 @@ def overpass(query, timeout=200):
             except (urllib.error.URLError, TimeoutError) as exc:
                 last_error = exc
                 break
+            # A query that ran out of time or memory still answers 200, with part of the data and a remark saying so:
+            # not an answer to keep. Try the next server.
+            remark = str(answer.get("remark") or "") if isinstance(answer, dict) else ""
+            if "error" in remark.lower():
+                last_error = RuntimeError(f"partial answer: {remark[:200]}")
+                log.info("Overpass %s gave a partial answer (%s); trying the next server", server, remark[:120])
+                break
+            return answer
     raise RuntimeError(f"Overpass query failed: {last_error}")

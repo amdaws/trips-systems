@@ -13,7 +13,6 @@
   "use strict";
 
   var root = document.documentElement;
-  var button = document.getElementById("theme-toggle");
   var group = document.querySelector(".n-theme");
   var deviceDark = window.matchMedia("(prefers-color-scheme: dark)");
   var kit = window.HubKit && window.HubKit.setTheme ? window.HubKit : null;   // in the Hub: its choice, for every app
@@ -69,7 +68,6 @@
   // The Hub's menu (or the switch here, through the kit) chose light, dark or System; another tab or device may have too.
   document.addEventListener("hubtheme", changed);
 
-  document.addEventListener("themechange", paintBrowserBar);   // also when the look changes (js/look.js)
 
   if (group) {
     group.hidden = false;
@@ -85,10 +83,4 @@
     });
   }
 
-  if (!button) return;
-  function label() { button.setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); }
-  label();
-  button.hidden = false;
-  button.addEventListener("click", function () { apply(isDark() ? "light" : "dark"); label(); });
-  document.addEventListener("themechange", label);
 })();

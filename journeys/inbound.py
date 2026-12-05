@@ -96,19 +96,26 @@ def inbound_email(request, token):
     if request.method == "GET":   # the mail service asking whether to take an email for this address at all
         return JsonResponse({"trip": Trip.for_email(request.GET.get("to", "")) is not None})
 
+    # Who sent it first; its text (and attachments, which may go to Claude) only once the sender is accepted: read().
     if request.content_type == "message/rfc822":
-        subject, sender, text = booking_import.text_from_email(request.body)
+        subject, sender = booking_import.email_headers(request.body)
         recipients = _recipients(request, request.body)
+
+        def read():
+            return booking_import.text_from_email(request.body)[2]
     else:
         if settings.MAILGUN_WEBHOOK_SIGNING_KEY and not _mailgun_signature_ok(request.POST):
             return HttpResponseForbidden("Bad signature")
         subject = request.POST.get("subject", "")
         sender = request.POST.get("from") or request.POST.get("sender", "")
-        text = request.POST.get("body-plain") or booking_import.html_to_text(request.POST.get("body-html", ""))
-        for upload in request.FILES.values():
-            if upload.name.lower().endswith((".pdf", ".eml", ".html", ".htm", ".txt")):
-                text += "\n" + booking_import.text_from_upload(upload)[2]
         recipients = _recipients(request)
+
+        def read():
+            text = request.POST.get("body-plain") or booking_import.html_to_text(request.POST.get("body-html", ""))
+            for upload in request.FILES.values():
+                if upload.name.lower().endswith((".pdf", ".eml", ".html", ".htm", ".txt")):
+                    text += "\n" + booking_import.text_from_upload(upload)[2]
+            return text
 
     address = parseaddr(sender)[1].lower()
     if request.headers.get("X-Hub-Mail-Verified", "").lower() == "no":
@@ -128,6 +135,7 @@ def inbound_email(request, token):
         if planner is None and (settings.HUB_MODE or not (settings.INBOUND_ALLOWED_SENDERS and listed)):
             log.warning("Turned away a booking email to %s from %s: not someone planning the trip", trip.email_address(), address or "unknown")
             return _answer(request, "not_allowed")
+        text = read()
         if not text.strip():
             return _answer(request, "empty")
         BookingImport.objects.create(
@@ -138,19 +146,17 @@ def inbound_email(request, token):
         return _answer(request, "ok")
 
     # Sent to the planner's one receiving address: into the inbox of whoever forwarded it, matched to one of their trips.
-    return _answer(request, _into_inbox(address, subject, sender, text))
+    return _answer(request, _into_inbox(address, subject, sender, read))
 
 
-def _into_inbox(address, subject, sender, text, once=False):
+def _into_inbox(address, subject, sender, read, once=False):
     """Into the Bookings inbox of the person with this address (who forwarded it, or whose mailbox a workflow read),
     matched to one of their trips: ok, or ignored (not someone here), empty, or with once, duplicate (already in their
-    inbox: a workflow may pass the same email on again)."""
+    inbox: a workflow may pass the same email on again). read() gives its text, asked for only once it's accepted."""
     listed = not settings.INBOUND_ALLOWED_SENDERS or address in settings.INBOUND_ALLOWED_SENDERS
     if not listed:
         log.warning("Ignored a forwarded email from %s (not an allowed sender)", address or "unknown")
         return "ignored"
-    if not text.strip():
-        return "empty"
 
     owner, trips = None, Trip.objects.all()
     if settings.HUB_MODE:
@@ -160,6 +166,9 @@ def _into_inbox(address, subject, sender, text, once=False):
             log.warning("Ignored a forwarded email from %s (no Hub person has that address)", address or "unknown")
             return "ignored"
         trips = Trip.objects.owned_by(owner)
+    text = read()
+    if not text.strip():
+        return "empty"
     kept = booking_import.redact(booking_import.clean_text(text))[:200_000]
     if once and BookingImport.objects.filter(owner=owner, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200], text=kept).exists():
         return "duplicate"
@@ -189,7 +198,7 @@ def inbound_relay(request):
     all. Answered in JSON: {"result": ok, duplicate, empty or ignored, "message"}."""
     if not settings.INBOUND_EMAIL_TOKEN or not constant_time_compare(_bearer(request), settings.INBOUND_EMAIL_TOKEN):
         raise Http404
-    subject, sender, text = booking_import.text_from_email(request.body)
+    subject, sender = booking_import.email_headers(request.body)
     owner = parseaddr(request.headers.get("X-Inbound-Owner", ""))[1].lower()
-    result = _into_inbox(owner, subject, sender, text, once=True)
+    result = _into_inbox(owner, subject, sender, lambda: booking_import.text_from_email(request.body)[2], once=True)
     return JsonResponse({"result": result, "message": RELAY_WHY.get(result, "")})

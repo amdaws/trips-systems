@@ -408,3 +408,31 @@ class StructuredDataTests(TestCase):
         began = time.monotonic()
         self.assertEqual(link_details.structured_data(page), "")
         self.assertLess(time.monotonic() - began, 1)
+
+
+class PageTextTests(TestCase):
+    """Pages are turned into text in one pass, whatever a page throws at it (the review of 5 Dec 2026)."""
+
+    def test_scripts_styles_and_the_head_are_left_out(self):
+        page = "<html><head><title>T</title></head><body><script>var x = 1;</script><style>p {}</style><p>Hello</p>world</body></html>"
+        self.assertEqual(booking_import.html_to_text(page), "Hello\nworld")
+
+    def test_a_hostile_page_is_quick(self):
+        import time
+        for page in ("<script>" * 100_000, "<" * 500_000, '<meta property="og:title"' * 50_000):
+            began = time.monotonic()
+            booking_import.html_to_text(page)
+            link_details.page_words(page)
+            self.assertLess(time.monotonic() - began, 2, page[:20])
+
+
+class OverpassTests(TestCase):
+    def test_a_partial_answer_isnt_kept(self):
+        from journeys import http
+        partial = {"remark": "runtime error: Query timed out in \"query\" at line 1 after 26 seconds.", "elements": [{"id": 1}]}
+        whole = {"elements": [{"id": 1}, {"id": 2}]}
+        with mock.patch.object(http, "_request", side_effect=[partial, whole]) as asked:
+            self.assertEqual(http.overpass("[out:json];node(1);out;"), whole)
+        self.assertEqual(asked.call_count, 2)
+        with mock.patch.object(http, "_request", return_value=partial), self.assertRaisesMessage(RuntimeError, "partial answer"):
+            http.overpass("[out:json];node(1);out;")

@@ -175,21 +175,21 @@ def extract(page, url="", name_hint=""):
     if lat and lng and "lat" not in found:
         found["lat"], found["lon"] = lat, lng
     for lat_tag, lon_tag in (("place:location:latitude", "place:location:longitude"), ("og:latitude", "og:longitude")):
-        lat = _first(rf'<meta[^>]+(?:property|name)="{lat_tag}"[^>]+content="([^"]+)"', page)
-        lon = _first(rf'<meta[^>]+(?:property|name)="{lon_tag}"[^>]+content="([^"]+)"', page)
+        lat = _first(rf'<meta[^<>]{1,1000}?(?:property|name)="{lat_tag}"[^<>]{1,1000}?content="([^"]{1,3000})"', page)
+        lon = _first(rf'<meta[^<>]{1,1000}?(?:property|name)="{lon_tag}"[^<>]{1,1000}?content="([^"]{1,3000})"', page)
         if lat and lon and "lat" not in found:
             found["lat"], found["lon"] = lat, lon
-    position = _first(r'<meta[^>]+name="(?:geo\.position|ICBM)"[^>]+content="([^"]+)"', page)
+    position = _first(r'<meta[^<>]{1,1000}?name="(?:geo\.position|ICBM)"[^<>]{1,1000}?content="([^"]{1,3000})"', page)
     spot = re.match(rf"\s*{_NUMBER}\s*[;,]\s*{_NUMBER}", position)
     if spot and "lat" not in found:
         found["lat"], found["lon"] = spot.group(1), spot.group(2)
 
-    title = _first(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', page) or _first(r"<title>([^<]+)</title>", page)
+    title = _first(r'<meta[^<>]{1,1000}?property="og:title"[^<>]{1,1000}?content="([^"]{1,3000})"', page) or _first(r"<title>([^<]+)</title>", page)
     add("name", re.split(r"\s+[|\-–—]\s+", title)[0] if title else "")
-    add("description", _first(r'<meta[^>]+(?:name="description"|property="og:description")[^>]+content="([^"]+)"', page))
+    add("description", _first(r'<meta[^<>]{1,1000}?(?:name="description"|property="og:description")[^<>]{1,1000}?content="([^"]{1,3000})"', page))
 
     # A planned visit's rough price, opening hours and contact details, when the page has them.
-    plain = re.sub(r"<[^>]+>", " ", text)
+    plain = re.sub(r"<[^<>]+>", " ", text)
     rough = page_details.price(objects, page, plain)
     if rough:
         add("amount", rough[0])

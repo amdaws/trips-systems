@@ -211,3 +211,31 @@ class MailboxWorkflowTests(TestCase):
     def test_the_token_in_the_address_still_works_as_before(self):
         self.assertEqual(self.client.get(reverse("inbound_email", args=[TOKEN]), {"to": "nobody@example.test"}).json(), {"trip": False})
         self.assertEqual(self.client.post(reverse("inbound_relay").rstrip("/") + "/" + TOKEN + "/", {"from": "ann@example.test", "subject": "Old way", "body-plain": "Booking at Grand Hotel"}).content, b"ok")
+
+
+@override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY, INBOUND_EMAIL_TOKEN=TOKEN, INBOUND_ALLOWED_SENDERS=[], TRIP_EMAIL_DOMAIN=DOMAIN)
+class SenderFirstTests(TestCase):
+    """Who sent an email is checked before its text and attachments are read (a scanned PDF goes to Claude, which costs)."""
+
+    def setUp(self):
+        patcher = mock.patch("core.hub.people", return_value=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.ann = get_user_model().objects.create(username="hub-1", first_name="Ann", email="ann@example.test")
+        self.china = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9),
+                                         owner=self.ann, email_name="china")
+
+    def test_a_strangers_email_isnt_read(self):
+        with mock.patch("journeys.booking_import.text_from_email", side_effect=AssertionError("read")):
+            stranger = self.client.post(reverse("inbound_relay"), email_from("Booking.com <noreply@booking.com>", to="x@example.test"),
+                                        content_type="message/rfc822", headers={"Authorization": f"Bearer {TOKEN}", "X-Inbound-Owner": "nobody@example.test"})
+            self.assertEqual(stranger.json()["result"], "ignored")
+            to_trip = self.client.post(reverse("inbound_email", args=[TOKEN]), email_from("Someone <someone@example.test>"),
+                                       content_type="message/rfc822")
+            self.assertEqual(to_trip.status_code, 200)
+        self.assertFalse(BookingImport.objects.exists())
+
+    def test_a_planners_email_is_read(self):
+        answer = self.client.post(reverse("inbound_email", args=[TOKEN]), email_from("Ann <ann@example.test>"), content_type="message/rfc822")
+        self.assertEqual(answer.status_code, 200)
+        self.assertIn("ABC123", BookingImport.objects.get().text)

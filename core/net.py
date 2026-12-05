@@ -1,8 +1,8 @@
 def client_ip(request):
     """Return the visitor's real IP address.
 
-    In production, gunicorn only listens on 127.0.0.1, so every request comes
-    through Caddy, which sets X-Real-IP from Cloudflare's CF-Connecting-IP
-    header (trusted only from Cloudflare's IP ranges).
+    The planner is reached only through the Hub's Caddy, which sets X-Real-IP to the
+    visitor's address ({client_ip}: Cloudflare's CF-Connecting-IP, believed only from
+    Cloudflare's own addresses), replacing any X-Real-IP a browser sent.
     """
     return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR")

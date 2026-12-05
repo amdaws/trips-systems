@@ -231,6 +231,7 @@ def build(slug, extract=None):
 
     final = path_for(slug)
     temp = final.with_suffix(".building")
+    temp.unlink(missing_ok=True)   # left by a build that was stopped (a restart): it would stop every later one
     with tempfile.TemporaryDirectory(dir=timetable.folder()) as work:
         extract = extract or download(slug, work)
         writer = _Writer(temp, _junctions(extract))

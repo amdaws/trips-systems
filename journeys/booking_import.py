@@ -12,6 +12,7 @@ start or pick-up time, meeting point, pick-up and drop-off, and travellers.
 """
 
 import email
+import email.parser
 import email.policy
 import html
 import io
@@ -50,11 +51,40 @@ LODGING_WORDS = re.compile(r"\b(hotel|hostel|inn|resort|suites?|apartments?|lodg
 # ---------- turning files and emails into text ----------
 
 
+TAG = re.compile(r"<[^<>]+>")  # one tag; [^<>] keeps it from rescanning the page after each stray "<"
+BLOCK_START = re.compile(r"<(script|style|head)\b", re.I)
+
+
+def drop_blocks(markup, tags=("script", "style", "head"), between=" "):
+    """`markup` without its <script>, <style> and <head> blocks, in one pass (a pattern like <(script)\b.*?</\1>
+    reads to the end of the page again for each one that's never closed, which a hostile page can make take hours)."""
+    lower, kept, at, unclosed = markup.lower(), [], 0, set()
+    while True:
+        start = BLOCK_START.search(markup, at)
+        while start and (start[1].lower() not in tags or start[1].lower() in unclosed):
+            start = BLOCK_START.search(markup, start.end())
+        if not start:
+            break
+        tag = start[1].lower()
+        close = lower.find(f"</{tag}", start.end())
+        if close < 0:   # never closed: leave it (and every later one like it) to the tag stripping
+            unclosed.add(tag)
+            kept.append(markup[at:start.end()])
+            at = start.end()
+            continue
+        end = lower.find(">", close)
+        end = len(markup) if end < 0 else end + 1
+        kept += [markup[at:start.start()], between]
+        at = end
+    kept.append(markup[at:])
+    return "".join(kept)
+
+
 def html_to_text(markup):
-    markup = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", markup)
+    markup = drop_blocks(markup)
     markup = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d|table|section)>", "\n", markup)
     markup = re.sub(r"(?i)</t[dh]>", "  ", markup)
-    text = html.unescape(re.sub(r"<[^>]+>", " ", markup))
+    text = html.unescape(TAG.sub(" ", markup))
     return clean_text(text)
 
 
@@ -65,6 +95,13 @@ def clean_text(text):
 
 def redact(text):
     return PIN_RE.sub("PIN [removed]", text)
+
+
+def email_headers(raw):
+    """(subject, sender) from an RFC 822 email (bytes), reading only its headers: who sent it is checked before
+    its attachments are read (a scanned PDF goes to Claude)."""
+    message = email.parser.BytesHeaderParser(policy=email.policy.default).parsebytes(raw)
+    return str(message.get("subject", "")), str(message.get("from", ""))
 
 
 def text_from_email(raw):

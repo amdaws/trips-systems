@@ -109,9 +109,9 @@ def page_words(page):
     from html import unescape
 
     head = page[:300_000]
-    title = stay_import._first(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', head) or stay_import._first(
+    title = stay_import._first(r'<meta[^<>]{1,1000}?property="og:title"[^<>]{1,1000}?content="([^"]{1,3000})"', head) or stay_import._first(
         r"<title[^>]*>([^<]+)</title>", head)
-    description = stay_import._first(r'<meta[^>]+(?:name="description"|property="og:description")[^>]+content="([^"]+)"', head)
+    description = stay_import._first(r'<meta[^<>]{1,1000}?(?:name="description"|property="og:description")[^<>]{1,1000}?content="([^"]{1,3000})"', head)
     top = "\n".join(part for part in (" ".join(unescape(title).split())[:300], " ".join(unescape(description).split())[:1000]) if part)
     return "\n".join(part for part in (_with_structured(top, structured_data(page)), booking_import.html_to_text(page[:2_000_000])) if part)
 

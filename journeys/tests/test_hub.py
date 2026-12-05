@@ -82,6 +82,18 @@ class HubTests(TestCase):
     def test_admins_do_not_see_other_peoples_trips_either(self):
         self.assertEqual(self.client.get(reverse("manage:trip", args=[self.ben_trip.pk]), headers=hub(1, role="admin")).status_code, 404)
 
+    def test_an_import_doesnt_open_a_trip_its_owner_no_longer_plans(self):
+        # Ann's own forwarded email, matched to Ben's trip (she planned it with him once): the review shows none of it.
+        stay = self.ben_trip.stays.create(label="Shanghai", name="Ben's Secret Hotel", check_in_date=date(2027, 3, 1), check_out_date=date(2027, 3, 2))
+        record = BookingImport.objects.create(owner=self.ann, trip=self.ben_trip, text=f"{stay.name}\nCheck-in: 1 March 2027\nBooking number 1")
+        page = self.client.get(reverse("manage:import_review", args=[record.pk]), headers=hub(1))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "Ben&#x27;s trip")
+        self.assertNotIn(f'value="{stay.pk}"', page.content.decode())
+        self.client.post(reverse("manage:import_review", args=[record.pk]), {"action": "apply", "stay": str(stay.pk), "fields": ["name"]}, headers=hub(1))
+        record.refresh_from_db()
+        self.assertEqual(record.status, BookingImport.Status.NEW, "nothing was added to Ben's trip")
+
     def test_an_activity_cannot_be_changed_through_another_trip(self):
         day = Day.objects.create(trip=self.ben_trip, date=date(2027, 3, 1))
         item = Item.objects.create(day=day, title="Ben's passport")

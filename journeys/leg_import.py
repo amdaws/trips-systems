@@ -11,6 +11,7 @@ Airport to Wulingyuan".
 import json
 import re
 
+from .booking_import import TAG, drop_blocks
 from .models import Leg
 from .stay_import import PageError, _enclosing_object, _first, _unescape_layers, fetch_page
 
@@ -117,9 +118,9 @@ def extract(page, url=""):
         if isinstance(offers, dict) and offers.get("price"):
             add("price", f"{offers.get('priceCurrency', '')} {offers['price']}".strip())
 
-    plain = re.sub(r"[ \t]+", " ", re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", "\n", text, flags=re.S | re.I))
+    plain = re.sub(r"[ \t]+", " ", TAG.sub("\n", drop_blocks(text, tags=("script", "style"), between="\n")))
     lines = [line.strip() for line in plain.splitlines() if line.strip()]
-    title = _first(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', page) or _first(r"<title>([^<]+)</title>", page)
+    title = _first(r'<meta[^<>]{1,1000}?property="og:title"[^<>]{1,1000}?content="([^"]{1,3000})"', page) or _first(r"<title>([^<]+)</title>", page)
     title = re.split(r"\s+[|]\s+", title)[0] if title else ""
     if not re.search(VEHICLE, title, re.I):
         # Pasted text: the title is the first line near the top naming both ends and a vehicle.

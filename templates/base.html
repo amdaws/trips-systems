@@ -2,7 +2,7 @@
 <html lang="en-AU" data-look-path="{{ look_cookie_path }}">
 <head>
   <meta charset="utf-8">
-  {% if hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{# the Hub's menu (apps, account, light/dark), for people signed in to the Hub #}{% endif %}
+  {% if hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{# the Hub's menu (apps, account, light/dark), for people signed in to the Hub #}{% elif hub_mode %}<script src="/kit/analytics.js" async></script>{# visitors: Google Analytics (the kit starts it for people signed in) #}{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site.name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ site.tagline }}{% endblock %}">

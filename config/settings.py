@@ -243,14 +243,20 @@ SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 # map tiles from OpenStreetMap, OpenRailwayMap and OpenFreeMap, and nothing framing the site. Enforced when
 # DJANGO_CSP_ENFORCE is set (live since 15 Nov 2026); otherwise report-only. Either way browsers
 # report what it blocks (or would block) to /csp-report/, logged as warnings.
+# Google Tag Manager and Analytics (the Hub's /kit/analytics.js, on every page in the Hub; Aaron, 5 Dec 2026).
+ANALYTICS = {
+    "script": ["https://*.googletagmanager.com"],
+    "img": ["https://*.google-analytics.com", "https://*.googletagmanager.com"],
+    "connect": ["https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com"],
+}
 CONTENT_SECURITY_POLICY = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, CSP.NONCE],
+    "script-src": [CSP.SELF, CSP.NONCE, *ANALYTICS["script"]],
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
-    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tiles.openrailwaymap.org", "https://tiles.openfreemap.org"],
+    "img-src": [CSP.SELF, "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tiles.openrailwaymap.org", "https://tiles.openfreemap.org", *ANALYTICS["img"]],
     # The Minimal map style (js/map-style.js): OpenStreetMap data as vector tiles from OpenFreeMap, drawn by MapLibre
     # in a worker it starts from a blob, as the Hub's own map apps do.
-    "connect-src": [CSP.SELF, "https://tiles.openfreemap.org"],
+    "connect-src": [CSP.SELF, "https://tiles.openfreemap.org", *ANALYTICS["connect"]],
     "worker-src": [CSP.SELF, "blob:"],
     "child-src": [CSP.SELF, "blob:"],
     "font-src": [CSP.SELF],

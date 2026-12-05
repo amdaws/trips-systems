@@ -6,7 +6,7 @@
 <html lang="en-AU" data-look="new" data-look-path="{{ look_cookie_path }}"{% if panel %} data-panel{% endif %}>
 <head>
   <meta charset="utf-8">
-  {% if panel %}<script nonce="{{ csp_nonce }}">try{var p=parent!==window&&parent.document.documentElement.getAttribute("data-theme");if(p)document.documentElement.setAttribute("data-theme",p)}catch(e){}</script>{% elif hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{% endif %}
+  {% if panel %}<script nonce="{{ csp_nonce }}">try{var p=parent!==window&&parent.document.documentElement.getAttribute("data-theme");if(p)document.documentElement.setAttribute("data-theme",p)}catch(e){}</script>{% elif hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{% elif hub_mode %}<script src="/kit/analytics.js" async></script>{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ site.name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ site.tagline }}{% endblock %}">

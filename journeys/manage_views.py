@@ -26,7 +26,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 
-from core import hub
+from core import hub, looks
 
 from . import activity_import, booking_costs, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
@@ -205,6 +205,8 @@ def refresh_details(request, pk, kind, plan_pk):
 
 
 def _form_page(request, trip, tab, form, title, back, delete_url=None, extra=None, template="manage/form.html"):
+    if delete_url and request.GET.get("panel") and request.GET.get("next"):   # opened in the itinerary's day panel
+        delete_url += "?" + urllib.parse.urlencode({"panel": 1, "next": _next_url(request, back)})
     return render(request, template, _context(trip, tab, form=form, title=title, back=back, delete_url=delete_url, **(extra or {})))
 
 
@@ -356,16 +358,24 @@ def trip_leave(request, pk):
 def trip_overview(request, pk):
     trip = _trip(request, pk)
     today = timezone.localdate()
+    new_look = looks.current() == looks.NEW
+    open_day = request.GET.get("day", "")
+    itinerary = presenters.planner_days(trip) if new_look else None
+    done = reverse("manage:panel_done", args=[trip.pk])
+    for day in itinerary or []:   # a form opened in the day panel shows there (panel=1) and comes back to this day
+        day["panel_query"] = urllib.parse.urlencode({"panel": 1, "next": f"{done}?day={day['number']}"})
     context = _context(
         trip, "overview",
-        days=presenters.timeline(trip, private=True),  # transport only: activities have their own tab
+        # The New look: each day short, opening into a side panel with everything visible on it (presenters.planner_days);
+        # the Original: its day-by-day transport, as before. Either way only what is visible on the itinerary.
+        itinerary=itinerary,
+        days=None if new_look else presenters.timeline(trip, private=True, only_visible=True),
+        open_day=int(open_day) if open_day.isdigit() else None,
         summary=presenters.summary(trip),
         budget=_budget_totals(trip),
         pending_routes=trip.legs.filter(path_status=Leg.PathStatus.PENDING).count(),
         share=_share_links(request, trip),
         today=today,
-        email_domain=settings.TRIP_EMAIL_DOMAIN,   # the trip's own address for booking emails (journeys/inbound.py)
-        email_waiting=trip.imports.filter(status=BookingImport.Status.NEW).count(),
     )
     return render(request, "manage/trip.html", context)
 
@@ -419,7 +429,7 @@ def item_form(request, pk, item_pk=None):
 def item_delete(request, pk, item_pk):
     trip = _trip(request, pk)
     item = get_object_or_404(Item, pk=item_pk, day__trip=trip)
-    back = reverse("manage:day", args=[trip.pk, item.day.date.isoformat()])
+    back = _next_url(request, reverse("manage:day", args=[trip.pk, item.day.date.isoformat()]))
     if request.method == "POST":
         item.delete()
         messages.success(request, "Activity deleted.")
@@ -452,7 +462,7 @@ def activities(request, pk):
 @staff_required
 @require_POST
 def activities_bulk(request, pk):
-    """Act on the activities ticked on the Activities page: make them public or private, move them
+    """Act on the activities ticked on the Activities page: make them visible or hidden on the itinerary, move them
     to another day, or delete them (after a page listing exactly what will go)."""
     trip = _trip(request, pk)
     back = reverse("manage:activities", args=[trip.pk])
@@ -464,9 +474,9 @@ def activities_bulk(request, pk):
         return redirect(back)
     noun = f"{count} activit{'y' if count == 1 else 'ies'}"
     action = request.POST.get("action")
-    if action in ("public", "private"):
-        changes.record_updates(items, is_public=action == "public")
-        messages.success(request, f"Made {noun} {action}.")
+    if action in ("visible", "hidden"):
+        changes.record_updates(items, visible=action == "visible")
+        messages.success(request, f"Made {noun} {'visible on the itinerary' if action == 'visible' else 'hidden: only on this page'}.")
     elif action == "move":
         day_id = request.POST.get("day", "")
         day = trip.days.filter(pk=day_id).first() if day_id.isdigit() else None
@@ -500,11 +510,31 @@ def activities_bulk(request, pk):
 @staff_required
 @require_POST
 def item_toggle(request, pk, item_pk):
-    """Make an activity public or private."""
+    """Make an activity visible on the itinerary, or hidden (only on the Activities page)."""
     trip = _trip(request, pk)
     item = get_object_or_404(Item, pk=item_pk, day__trip=trip)
-    changes.record_updates(Item.objects.filter(pk=item.pk), is_public=not item.is_public)
+    changes.record_updates(Item.objects.filter(pk=item.pk), visible=not item.visible)
     return redirect(_next_url(request, reverse("manage:activities", args=[trip.pk])))
+
+
+@staff_required
+@require_POST
+def item_all_day(request, pk, item_pk):
+    """Mark an activity all day, or not: an all-day activity titles its day on the itinerary."""
+    trip = _trip(request, pk)
+    item = get_object_or_404(Item, pk=item_pk, day__trip=trip)
+    Item.objects.filter(pk=item.pk).update(all_day=not item.all_day)
+    return redirect(_next_url(request, reverse("manage:activities", args=[trip.pk])))
+
+
+@staff_required
+def panel_done(request, pk):
+    """Where a form opened in the itinerary's day panel goes when it is saved, deleted or left: a page that tells
+    the itinerary to show that day again (js/panel-done.js), or, opened on its own, goes there itself."""
+    trip = _trip(request, pk)
+    day = request.GET.get("day", "")
+    back = reverse("manage:trip", args=[trip.pk]) + (f"?day={day}" if day.isdigit() else "")
+    return render(request, "manage/panel_done.html", {"back": back, "day": day if day.isdigit() else ""})
 
 
 def _import_review_other(request, record, trips, trip, found, kind):
@@ -700,10 +730,10 @@ def leg_form(request, pk, leg_pk=None):
 @staff_required
 @require_POST
 def leg_toggle(request, pk, leg_pk):
-    """Make a transport leg public or private."""
+    """Make a transport leg visible on the itinerary, or hidden (only on the Transport page)."""
     trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip)
-    changes.record_updates(Leg.objects.filter(pk=leg.pk), is_public=not leg.is_public)
+    changes.record_updates(Leg.objects.filter(pk=leg.pk), visible=not leg.visible)
     return redirect(_next_url(request, reverse("manage:legs", args=[trip.pk])))
 
 
@@ -711,7 +741,7 @@ def leg_toggle(request, pk, leg_pk):
 def leg_delete(request, pk, leg_pk):
     trip = _trip(request, pk)
     leg = get_object_or_404(Leg, pk=leg_pk, trip=trip)
-    back = reverse("manage:legs", args=[trip.pk])
+    back = _next_url(request, reverse("manage:legs", args=[trip.pk]))
     if request.method == "POST":
         leg.delete()
         metro.legs_changed(trip, leg.depart_date, leg.arrive_date)
@@ -747,7 +777,8 @@ def stays(request, pk):
 def stay_form(request, pk, stay_pk=None):
     trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip) if stay_pk else None
-    form = StayForm(request.POST or None, instance=stay, initial={} if stay else {"check_in_date": trip.start_date, "check_out_date": trip.start_date + timedelta(days=1)})
+    start = _parse_day(request.GET["date"]) if not stay and request.GET.get("date") else trip.start_date
+    form = StayForm(request.POST or None, instance=stay, initial={} if stay else {"check_in_date": start, "check_out_date": start + timedelta(days=1)})
     if request.method == "POST" and form.is_valid():
         created = stay is None
         stay = form.save(commit=False)
@@ -756,19 +787,19 @@ def stay_form(request, pk, stay_pk=None):
         stay.save()
         _record_booking_cost(request, form, stay, created)
         messages.success(request, f"Saved {stay}.")
-        return redirect("manage:stays", trip.pk)
+        return redirect(_next_url(request, reverse("manage:stays", args=[trip.pk])))
     delete_url = reverse("manage:stay_delete", args=[trip.pk, stay.pk]) if stay else None
-    return _form_page(request, trip, "stays", form, f"Edit {stay}" if stay else "Add a stay", reverse("manage:stays", args=[trip.pk]), delete_url,
+    return _form_page(request, trip, "stays", form, f"Edit {stay}" if stay else "Add a stay", _next_url(request, reverse("manage:stays", args=[trip.pk])), delete_url,
                       extra={"stay_import": True, "creating": stay is None, **_plan_extra(stay)})
 
 
 @staff_required
 @require_POST
 def stay_toggle(request, pk, stay_pk):
-    """Make a stay public or private."""
+    """Make a stay visible on the itinerary, or hidden (only on the Stays page)."""
     trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip)
-    changes.record_updates(Stay.objects.filter(pk=stay.pk), is_public=not stay.is_public)
+    changes.record_updates(Stay.objects.filter(pk=stay.pk), visible=not stay.visible)
     return redirect(_next_url(request, reverse("manage:stays", args=[trip.pk])))
 
 
@@ -776,7 +807,7 @@ def stay_toggle(request, pk, stay_pk):
 def stay_delete(request, pk, stay_pk):
     trip = _trip(request, pk)
     stay = get_object_or_404(Stay, pk=stay_pk, trip=trip)
-    back = reverse("manage:stays", args=[trip.pk])
+    back = _next_url(request, reverse("manage:stays", args=[trip.pk]))
     if request.method == "POST":
         stay.delete()
         messages.success(request, "Stay deleted.")
@@ -787,7 +818,7 @@ def stay_delete(request, pk, stay_pk):
 @staff_required
 @require_POST
 def stays_bulk(request, pk):
-    """Act on the stays ticked on the Stays page: make them public or private, or delete them
+    """Act on the stays ticked on the Stays page: make them visible or hidden on the itinerary, or delete them
     (after a page listing exactly what will go)."""
     trip = _trip(request, pk)
     back = reverse("manage:stays", args=[trip.pk])
@@ -799,9 +830,9 @@ def stays_bulk(request, pk):
         return redirect(back)
     noun = f"{count} stay{'s' if count != 1 else ''}"
     action = request.POST.get("action")
-    if action in ("public", "private"):
-        changes.record_updates(stays, is_public=action == "public")
-        messages.success(request, f"Made {noun} {action}.")
+    if action in ("visible", "hidden"):
+        changes.record_updates(stays, visible=action == "visible")
+        messages.success(request, f"Made {noun} {'visible on the itinerary' if action == 'visible' else 'hidden: only on this page'}.")
     elif action == "delete":
         if request.POST.get("confirm") != "yes":
             rows = [{"pk": stay.pk, "title": stay.label, "detail": f"{stay.check_in_date:%a %-d %b} – {stay.check_out_date:%a %-d %b}"

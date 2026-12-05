@@ -19,7 +19,7 @@
 
 <details class="n-notes">
   <summary>How activities work</summary>
-  <p>Sights and plans for each day. Add one from a map or web link, and how to get there from that night's hotel (metro from MetroMan, or a taxi time) is worked out in the background within a few minutes. Public activities appear on the trip's Activities page for anyone; private ones only for you and the secret link. Tick several to change or delete them together (shift-click ticks a run). Costs are per person: each shows its total, then the cost per person × people (People starts at the trip's travellers in Settings; Set people changes it for the ticked ones).</p>
+  <p>Sights and plans for each day. Add one from a map or web link, and how to get there from that night's hotel (metro from MetroMan, or a taxi time) is worked out in the background within a few minutes. Visible activities are part of the itinerary, under their day; hidden ones stay only on this page. An all-day activity becomes its day's title on the itinerary. Who can see the trip at all is its own setting (Settings), and visitors see every activity. Tick several to change or delete them together (shift-click ticks a run). Costs are per person: each shows its total, then the cost per person × people (People starts at the trip's travellers in Settings; Set people changes it for the ticked ones).</p>
 </details>
 
 {% if days %}
@@ -27,8 +27,8 @@
   {% csrf_token %}
   <label class="bulk-bar__all"><input type="checkbox" data-bulk-all> <span data-bulk-count>Select all</span></label>
   <div class="bulk-bar__actions">
-    <button type="submit" class="btn btn--small" name="action" value="public" data-bulk-action>Make public</button>
-    <button type="submit" class="btn btn--small" name="action" value="private" data-bulk-action>Make private</button>
+    <button type="submit" class="btn btn--small" name="action" value="visible" data-bulk-action>Make visible</button>
+    <button type="submit" class="btn btn--small" name="action" value="hidden" data-bulk-action>Hide from the itinerary</button>
     <span class="bulk-bar__move">
       <label class="visually-hidden" for="bulk-day">Move to day</label>
       <select id="bulk-day" name="day" class="input input--small" data-bulk-action>
@@ -61,7 +61,7 @@
     {% for item in group.items %}
     <li class="activity activity--selectable n-act" data-light>
       <input type="checkbox" class="bulk-check" form="bulk-form" name="items" value="{{ item.pk }}" id="pick-{{ item.pk }}" data-bulk-item data-day="{{ group.day.pk }}">
-      <span class="n-act__time">{% if item.start_time %}{{ item.start_time|time:"H:i" }}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-act__time">{% if item.all_day %}<span class="n-dim">All day</span>{% elif item.start_time %}{{ item.start_time|time:"H:i" }}{% else %}<span class="n-dim">—</span>{% endif %}</span>
       <div class="n-act__body">
         <label for="pick-{{ item.pk }}" class="n-act__title">{{ item.title }}</label>
         {% if item.place %}<p class="small n-dim"><i class="n-i n-i--pin" aria-hidden="true"></i> {{ item.place.name }}{% if item.place.name_local %} <span class="local">{{ item.place.name_local }}</span>{% endif %}{% if item.address %} · {{ item.address }}{% endif %}</p>{% elif item.address %}<p class="small n-dim"><i class="n-i n-i--pin" aria-hidden="true"></i> {{ item.address }}</p>{% else %}<p class="small n-dim">No location yet: edit it and add a place or a map link to get directions.</p>{% endif %}
@@ -73,7 +73,8 @@
       </div>
       <div class="n-act__do">
         {% include "manage/_confirm_button.html" with plan=item kind="item" %}
-        {% url 'manage:item_toggle' trip.pk item.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=item.is_public %}
+        {% url 'manage:item_toggle' trip.pk item.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=item.visible %}
+        {% include "manage/_all_day_toggle.html" %}
         <a class="btn btn--small" href="{% url 'manage:item_edit' trip.pk item.pk %}?next={{ request.path|urlencode }}"><i class="n-i n-i--edit" aria-hidden="true"></i>Edit</a>
         <a class="btn btn--small btn--subtle" href="{% url 'manage:day' trip.pk group.day.date|date:'Y-m-d' %}">Day plan</a>
       </div>

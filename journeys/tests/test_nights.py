@@ -55,9 +55,8 @@ class NightsTests(TestCase):
         self.assertIn("Overnight: Hong Kong", calendar.replace("\r\n ", ""))
         self.assertNotIn("Overnight: Shenzhen", calendar.replace("\r\n ", ""))
 
-    def test_visitors_see_the_city_of_a_private_stay_never_the_hotel(self):
-        stay = Stay.objects.get(label="Hong Kong 1")
-        self.assertFalse(stay.is_public)
+    def test_visitors_see_the_city_of_a_stay_never_the_hotel(self):
+        Stay.objects.filter(label="Hong Kong 1").update(visible=False)  # hidden from the itinerary: the same for visitors
         page = self.client.get(reverse("journeys:trip", args=[self.trip.slug]))
         self.assertContains(page, '<span class="stop-name">Hong Kong <span class="local">香港</span></span>', html=True)
         for secret in ("SECRET-HOTEL", "SECRET-ADDRESS", "SECRETBOOKING"):
@@ -75,11 +74,11 @@ class StayDetailsTests(TestCase):
 
         from journeys.models import Item, WeatherCache
 
-        self.trip, self.places = sample_trip()  # Hong Kong 1 (private) on 1 Jan; Harbour walk (public) that day
+        self.trip, self.places = sample_trip()  # Hong Kong 1 on 1 Jan; Harbour walk that day
         self.stay = Stay.objects.get(trip=self.trip)
         self.hotel = place("SECRET-HOTEL-PIN", Place.Kind.HOTEL, 22.301, 114.17, city="Hong Kong", country="HK", tz="Asia/Hong_Kong")
         Stay.objects.filter(pk=self.stay.pk).update(check_in_time=time(15, 0), check_out_time=time(11, 0), location=self.hotel)
-        Item.objects.create(day=self.trip.days.get(date=date(2027, 1, 1)), title="Secret dinner", is_public=False)
+        Item.objects.create(day=self.trip.days.get(date=date(2027, 1, 1)), title="Secret dinner", visible=False)
         WeatherCache.objects.create(place=self.places["hongkong"], kind=WeatherCache.Kind.TYPICAL, start_date=date(2027, 1, 1),
                                     end_date=date(2027, 1, 1), data={"summary": {"min": 13, "max": 18, "rain_share": 10}})
 
@@ -88,20 +87,19 @@ class StayDetailsTests(TestCase):
         page = self.client.get(reverse("manage:stays", args=[self.trip.pk]))
         self.assertContains(page, "Typical 13–18 °C · rain 10% of days")
         self.assertContains(page, "Day 1–2")
-        self.assertContains(page, "2 activities: ")  # private ones too, for you
+        self.assertContains(page, "2 activities: ")  # hidden ones too
         self.assertContains(page, "Secret dinner")
 
-    def test_visitors_see_a_private_stays_city_and_weather_only(self):
+    def test_visitors_see_each_stays_city_weather_and_plans_never_the_hotel(self):
+        Stay.objects.filter(pk=self.stay.pk).update(visible=False)  # hidden from the itinerary: the same for visitors
         page = self.client.get(reverse("journeys:stays", args=[self.trip.slug]))
         self.assertContains(page, "Typical 13–18 °C · rain 10% of days")
-        self.assertContains(page, "1 activity</a>: Harbour walk")  # the public one only
-        self.assertContains(page, "The hotel and how to get there are private.")
-        for secret in ("SECRET-HOTEL", "Secret dinner", "15:00", "Hong Kong 1"):
-            self.assertNotContains(page, secret)  # no hotel, private activity, check-in time or the stay's own label
-        Stay.objects.filter(pk=self.stay.pk).update(is_public=True)
-        public = self.client.get(reverse("journeys:stays", args=[self.trip.slug]))
-        self.assertContains(public, "Check in 15:00 · Check out 11:00")  # shown once the stay is public
-        self.assertNotContains(public, "SECRET-HOTEL")
+        self.assertContains(page, "2 activities</a>: ")  # every activity those days
+        self.assertContains(page, "Secret dinner")
+        self.assertContains(page, "Check in 15:00 · Check out 11:00")
+        self.assertContains(page, "Hong Kong 1")  # the stay's own label…
+        for secret in ("SECRET-HOTEL", "SECRET-ADDRESS", "SECRETBOOKING"):
+            self.assertNotContains(page, secret)  # …never the hotel
 
     def test_the_map_labels_the_hotel_with_its_city(self):
         full = presenters.map_data(self.trip, private=True)

@@ -38,7 +38,7 @@ class Time24Tests(PlannerCase):
     def test_saving_a_typed_time(self):
         leg = Leg.objects.get(number="G388")
         data = {"mode": "train", "number": "G388", "origin": leg.origin_id, "destination": leg.destination_id,
-                "depart_date": "2027-01-02", "depart_time": "0720", "arrive_time": "2142", "status": "planned", "is_public": "on"}
+                "depart_date": "2027-01-02", "depart_time": "0720", "arrive_time": "2142", "status": "planned", "visible": "on"}
         form = LegForm(data, instance=leg, trip=self.trip)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual((form.cleaned_data["depart_time"], form.cleaned_data["arrive_time"]), (time(7, 20), time(21, 42)))

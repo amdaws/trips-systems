@@ -46,7 +46,8 @@ def email_name_for(title):
     return name[:40].strip("-") if name and name not in RESERVED_EMAIL_NAMES else ""
 
 
-VISIBILITY_HELP = "Public: anyone can see it on the trip's pages. Private: only the people planning the trip (signed in) and people with the secret link."
+VISIBLE_HELP = ("Visible: part of the itinerary, under its day. Hidden: only on its own page (Transport, Activities or Stays). "
+                "Who can see the trip at all is the trip's own setting (private, unlisted or public).")
 
 
 class BookingStatus(models.TextChoices):
@@ -443,27 +444,25 @@ class Trip(models.Model):
     def get_manage_url(self):
         return reverse("manage:trip", args=[self.pk])
 
-    def first_departure(self, public_only=False):
-        """The first leg; for visitors (public_only), the first public one, so a private leg's date,
-        time and city never reach them."""
-        legs = self.legs.filter(is_public=True) if public_only else self.legs
-        return legs.select_related("origin").order_by("depart_date", "depart_time", "id").first()
+    def first_departure(self):
+        """The first leg (every viewer sees it: visitors with its time rounded)."""
+        return self.legs.select_related("origin").order_by("depart_date", "depart_time", "id").first()
 
-    def countdown_zone(self, public_only=False):
+    def countdown_zone(self):
         """The time zone the countdown is set in: the first departure's, else the site's."""
         from django.utils import timezone
 
-        leg = self.first_departure(public_only)
+        leg = self.first_departure()
         return leg.origin.zone if leg else timezone.get_default_timezone()
 
-    def countdown_target(self, public_only=False):
+    def countdown_target(self):
         """When the countdown ends: the time set, else the first departure, else the start of day one."""
         if self.countdown_to:
             return self.countdown_to
-        leg = self.first_departure(public_only)
+        leg = self.first_departure()
         if leg:
             return leg.departs_at
-        return datetime.combine(self.start_date, time(0), tzinfo=self.countdown_zone(public_only))
+        return datetime.combine(self.start_date, time(0), tzinfo=self.countdown_zone())
 
     @property
     def duration_days(self):
@@ -561,7 +560,11 @@ class Item(models.Model):
     confirmation_document = _added_from("confirmation_document")
     details_checked_at = _added_from("details_checked_at")
     details_note = _added_from("details_note")
-    is_public = models.BooleanField("public", default=False, help_text=VISIBILITY_HELP)
+    visible = models.BooleanField("visible on the itinerary", default=True, help_text=VISIBLE_HELP)
+    all_day = models.BooleanField(
+        "all day", default=False,
+        help_text="It takes the whole day: on the itinerary it becomes the day's title instead of the city you sleep in.",
+    )
     order = models.PositiveIntegerField(default=0)
     directions = models.JSONField(
         null=True, blank=True, editable=False,
@@ -646,10 +649,7 @@ class Leg(models.Model):
     seat_class = models.CharField("class", max_length=50, blank=True)
     booking_ref = models.CharField("booking reference", max_length=60, blank=True)
     url = models.URLField("link", max_length=500, blank=True, help_text="The booking or product page (Trip.com, Klook, 12Go…).")
-    is_public = models.BooleanField(
-        "public", default=False,
-        help_text=VISIBILITY_HELP + " Public flights and trains show the airline or railway and times rounded to the quarter hour, not the number.",
-    )
+    visible = models.BooleanField("visible on the itinerary", default=True, help_text=VISIBLE_HELP)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED)
     added_from = _added_from("added_from")
     added_from_url = _added_from("added_from_url")
@@ -776,10 +776,7 @@ class Stay(models.Model):
     details_checked_at = _added_from("details_checked_at")
     details_note = _added_from("details_note")
     nearest_metro = models.CharField(max_length=200, blank=True)
-    is_public = models.BooleanField(
-        "public", default=False,
-        help_text=VISIBILITY_HELP + " Public stays show the city, dates and metro or taxi directions, never the hotel's name or address.",
-    )
+    visible = models.BooleanField("visible on the itinerary", default=True, help_text=VISIBLE_HELP)
     metro = models.JSONField(
         null=True, blank=True, editable=False,
         help_text="The hotel's nearest metro station, worked out by the background job (journeys/metro.py).",

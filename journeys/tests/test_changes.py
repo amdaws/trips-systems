@@ -28,16 +28,17 @@ class RecentlyUpdatedTests(TestCase):
     def sign_in(self):
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
 
-    def test_visitors_see_public_additions_only_without_numbers_or_hotels(self):
+    def test_visitors_see_every_plan_without_numbers_or_hotels(self):
         response = self.client.get(self.page)
-        self.assertContains(response, "<strong>3</strong> recent updates")  # two journeys and the walk
+        self.assertContains(response, "<strong>5</strong> recent updates")  # two journeys, two activities and the stay
         self.assertContains(response, f'href="{self.page}#journey-{self.train.pk}"')
         self.assertNotContains(response, "Harbour walk")  # the itinerary stays transport only…
-        self.assertContains(response, "1 activity update →")  # …and points to the Activities page
+        self.assertContains(response, "2 activity updates →")  # …and points to the Activities page
         activities = self.client.get(reverse("journeys:activities", args=[self.trip.slug]))
         self.assertContains(activities, f'href="{reverse("journeys:activities", args=[self.trip.slug])}#activity-')
+        self.assertContains(activities, "Hidden plan")  # hidden from the planner's itinerary, not from visitors
         for page in (response, activities):
-            for secret in ("G388", "CX156", "Hidden plan", "SECRET-HOTEL", "Hong Kong 1"):
+            for secret in ("G388", "CX156", "SECRET-HOTEL", "SECRET-ADDRESS"):
                 self.assertNotContains(page, secret)
 
     def test_owner_sees_everything(self):
@@ -60,7 +61,7 @@ class RecentlyUpdatedTests(TestCase):
     def test_private_details_only_show_the_owner(self):
         self.settle()
         stay = Stay.objects.get()
-        stay.is_public = True
+        stay.visible = True
         stay.save()
         self.settle()
         stay.name = "Another Hotel"
@@ -70,17 +71,13 @@ class RecentlyUpdatedTests(TestCase):
         line = changes.recent(self.trip, True, {"trip": "", "stays": "/t/stays/", "activities": ""})[0]
         self.assertEqual(line["details"], ["property"])
 
-    def test_made_public_is_new_to_visitors_and_made_private_is_gone(self):
+    def test_showing_or_hiding_on_the_itinerary_is_not_news(self):
         self.settle()
         hidden = Item.objects.get(title="Hidden plan")
-        changes.record_updates(Item.objects.filter(pk=hidden.pk), is_public=True)
-        changes.record_updates(Leg.objects.filter(pk=self.train.pk), is_public=False)
-        self.assertCountEqual(self.lines(full=False), [
-            ("Added", "Activity", "Hidden plan"), ("Removed", "High-speed train", "Hong Kong → Shenzhen"),
-        ])
-        self.assertCountEqual(self.lines(full=True), [
-            ("Made public", "Activity", "Hidden plan"), ("Made private", "High-speed train G388", "Hong Kong → Shenzhen"),
-        ])
+        changes.record_updates(Item.objects.filter(pk=hidden.pk), visible=True)
+        changes.record_updates(Leg.objects.filter(pk=self.train.pk), visible=False)
+        self.assertEqual(self.lines(full=False), [])
+        self.assertEqual(self.lines(full=True), [])
 
     def test_toggles_and_bulk_actions_are_recorded(self):
         self.settle()
@@ -90,25 +87,25 @@ class RecentlyUpdatedTests(TestCase):
         day3 = self.trip.days.get(date__day=3)
         self.client.post(reverse("manage:activities_bulk", args=[self.trip.pk]), {"items": [walk.pk], "action": "move", "day": day3.pk})
         lines = changes.recent(self.trip, True, {"trip": "", "stays": "", "activities": ""})
-        self.assertEqual({(line["kind"], line["action"]) for line in lines}, {("leg", "Made private"), ("item", "Changed")})
+        self.assertEqual({(line["kind"], line["action"]) for line in lines}, {("item", "Changed")})  # hiding the journey isn't news
         self.assertIn("day", next(line for line in lines if line["kind"] == "item")["details"])
 
     def test_quiet_changes_and_short_lived_plans_are_left_out(self):
         self.settle()
         self.train.path_message = "Traced along the railway"  # background route work isn't news
         self.train.save()
-        extra = Item.objects.create(day=self.trip.days.first(), title="Maybe a museum", is_public=True)
+        extra = Item.objects.create(day=self.trip.days.first(), title="Maybe a museum", visible=True)
         extra.delete()  # added and removed again: nothing to tell
         self.assertEqual(self.lines(full=True), [])
         self.assertEqual(self.lines(full=False), [])
 
-    def test_made_private_shows_visitors_only_what_they_saw(self):
+    def test_a_hidden_journeys_changes_still_reach_visitors(self):
         self.settle()
         self.train.destination = self.places["hkg"]
-        self.train.is_public = False
-        self.train.save()  # moved and hidden in one edit: visitors mustn't learn the new route
+        self.train.visible = False
+        self.train.save()  # moved and taken off the itinerary in one edit: visitors still see the trip's journeys
         line = changes.recent(self.trip, False, {"trip": "", "stays": "", "activities": ""})[0]
-        self.assertEqual((line["action"], line["title"]), ("Removed", "Hong Kong → Shenzhen"))
+        self.assertEqual((line["action"], line["title"], line["details"]), ("Changed", "Hong Kong", ["route"]))
 
     def test_removals_show_without_a_link(self):
         self.settle()

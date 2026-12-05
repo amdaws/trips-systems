@@ -179,7 +179,11 @@ class MetroTests(TestCase):
         self.lookup()
         url = reverse("journeys:map", args=["test-trip"])
         public = self.client.get(url)
-        self.assertEqual(public.json()["stays"], [])  # the stay is private
+        pin = public.json()["stays"][0]  # visitors: the nearest metro, never the hotel itself
+        self.assertEqual(pin["metro"]["name"], "Tsim Sha Tsui")
+        self.assertNotIn("lat", pin)
+        self.assertNotIn("name", pin)
+        self.assertNotIn("SECRET", public.content.decode())
         self.assertIn("max-age=300", public["Cache-Control"])
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
         owner = self.client.get(url)
@@ -188,7 +192,7 @@ class MetroTests(TestCase):
 
     def test_public_stay_shows_its_metro_but_never_the_hotel(self):
         self.stay.location = self.hotel
-        self.stay.is_public = True
+        self.stay.visible = True
         self.stay.save()
         self.lookup()
         page = self.client.get(reverse("journeys:trip", args=["test-trip"])).content.decode()
@@ -206,19 +210,21 @@ class MetroTests(TestCase):
         self.assertNotIn("name", pin)
         self.assertEqual(pin["metro"]["name"], "Tsim Sha Tsui")
 
-    def test_private_stay_transfers_show_to_the_owner_not_visitors(self):
+    def test_a_hidden_stays_transfers_show_to_everyone_without_the_hotel(self):
         self.stay.location = self.hotel
+        self.stay.visible = False  # hidden from the planner's itinerary only
         self.stay.save()
         self.lookup()
         url = reverse("journeys:trip", args=["test-trip"])
         public = self.client.get(url)
-        self.assertNotContains(public, "Tsim Sha Tsui")
-        self.assertNotContains(public, "On to Hong Kong 1")
+        self.assertContains(public, "On to Hong Kong 1")
+        self.assertContains(public, "Airport → Tsim Sha Tsui")
+        self.assertNotContains(public, "SECRET-HOTEL")
+        self.assertNotContains(public, "SECRET-ADDRESS")
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
         owner = self.client.get(url)
         self.assertContains(owner, "On to Hong Kong 1")
         self.assertContains(owner, "Airport → Tsim Sha Tsui")
-        self.assertContains(owner, '<span class="badge">Private</span>', html=True)
         self.assertIn("private", owner["Cache-Control"])
         self.assertNotContains(owner, "SECRET-HOTEL")  # the stay's label only, never the hotel itself
 
@@ -263,7 +269,8 @@ class MetroTests(TestCase):
         self.assertEqual(private["stays"][0]["address"], "SECRET-ADDRESS")
         public = json.dumps(presenters.map_data(self.trip))
         self.assertNotIn("SECRET-HOTEL", public)
-        self.assertNotIn("Tsim Sha Tsui", public)
+        self.assertNotIn("SECRET-ADDRESS", public)
+        self.assertNotIn("22.299,", public)  # nor its position (22.2990, 114.1720)
 
     def test_stays_page_links_to_metroman(self):
         self.stay.location = self.hotel

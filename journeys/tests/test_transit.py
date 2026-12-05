@@ -157,7 +157,7 @@ class TimetableTests(TransitDirMixin, TestCase):
         city = Place.objects.create(kind=Place.Kind.CITY, name="Brisbane", lat=-27.4698, lon=153.0251, tz="Australia/Brisbane", country="AU")
         hotel = Place.objects.create(kind=Place.Kind.HOTEL, name="Hotel", lat=-27.4440, lon=153.0380, tz="Australia/Brisbane", country="AU")
         stay = Stay.objects.create(trip=trip, label="Brisbane 1", city=city, location=hotel, check_in_date=date(2027, 3, 6),
-                                   check_out_date=date(2027, 3, 7), is_public=True)
+                                   check_out_date=date(2027, 3, 7), visible=True)
         self.assertEqual(metro.network_for(city), self.network)
         with mock.patch("journeys.metro._nearest_exit", return_value=""), mock.patch("journeys.metro._drive", return_value=None):
             info = metro.refresh_stay(stay)

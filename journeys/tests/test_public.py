@@ -8,7 +8,7 @@ from journeys.models import Leg, Trip
 from .factories import sample_trip
 
 SECRETS = ["SECRETREF1", "SECRETBOOKING", "SECRET-HOTEL", "SECRET-ADDRESS", "SECRET-ITEM-NOTE",
-           "SECRET-LEG-NOTE", "SECRET-DAY-NOTE", "SECRET-TRIP-NOTE", "Hidden plan", "G388", "CX156"]
+           "SECRET-LEG-NOTE", "SECRET-DAY-NOTE", "SECRET-TRIP-NOTE", "G388", "CX156"]   # "Hidden plan" is hidden from the itinerary only
 
 
 class VisibilityTests(TestCase):
@@ -81,6 +81,7 @@ class PrivacyTests(TestCase):
         self.assertIn("Brisbane International Airport → Hong Kong International Airport", body)
         self.assertIn("DTSTART:20261231T150000Z", body)  # 00:50 Brisbane time, rounded up to 01:00, is 15:00 UTC the day before
         self.assertIn("SUMMARY:Flight Brisbane → Hong Kong (Cathay Pacific)", body)
+        self.assertIn("Hidden plan", body)  # every activity: hidden is the planner's itinerary's own
         for secret in SECRETS:
             self.assertNotIn(secret, body)
 
@@ -164,7 +165,7 @@ class ItineraryTests(TestCase):
 
         train = Leg.objects.get(number="G388")
         Leg.objects.create(trip=self.trip, mode=Leg.Mode.SHUTTLE, origin=self.places["szn"], destination=self.places["shenzhen"],
-                           depart_date=train.depart_date, is_public=True)
+                           depart_date=train.depart_date, visible=True)
         rows, _journeys = presenters.itinerary(self.trip)
         day2 = next(row for row in rows if row.get("number") == 2)
         self.assertEqual([leg.mode for leg in day2["legs"]], ["train", "shuttle"])
@@ -188,11 +189,13 @@ class ItineraryTests(TestCase):
         flight = Leg.objects.get(number="CX156")
         self.assertContains(self.client.get(reverse("manage:leg_edit", args=[self.trip.pk, flight.pk])), "Trip.com")
 
-    def test_owner_gets_the_public_switch_in_the_journey_panel(self):
+    def test_the_journey_panel_has_no_public_switch(self):
+        """Who sees a trip is the trip's own setting (5 Dec 2026), so a journey has no Public / Private switch of its own."""
         from django.contrib.auth import get_user_model
 
         url = reverse("journeys:trip", args=[self.trip.slug])
         self.assertNotContains(self.client.get(url), 'role="switch"')
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
         page = self.client.get(url)
-        self.assertContains(page, 'role="switch"', count=2)  # one per journey
+        self.assertNotContains(page, 'role="switch"')
+        self.assertNotContains(page, "Private</span>")

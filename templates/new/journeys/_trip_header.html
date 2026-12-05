@@ -14,7 +14,7 @@
     {% if activity_count %}<li><a href="{{ urls.activities }}"{% if tab == "activities" %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities <span class="n-mono n-dim">{{ activity_count }}</span></a></li>{% endif %}
   </ul>
   <div class="n-tripbar__tools">
-    {% if full %}<span class="n-tripbar__note" title="{% if unlisted %}Shared link{% else %}Signed in{% endif %}: private plans show, marked Private"><i class="n-i n-i--lock" aria-hidden="true"></i>{% if unlisted %}Shared link{% else %}Signed in{% endif %}</span>{% endif %}
+    {% if full %}<span class="n-tripbar__note" title="{% if unlisted %}Shared link{% else %}Signed in{% endif %}: exact times, flight and train numbers and hotels show"><i class="n-i n-i--lock" aria-hidden="true"></i>{% if unlisted %}Shared link{% else %}Signed in{% endif %}</span>{% endif %}
     <button type="button" class="btn btn--small" data-share data-share-title="{{ trip.title }}"><i class="n-i n-i--share" aria-hidden="true"></i><span data-share-label>Share</span></button>
     {% if urls.calendar %}<a class="btn btn--small btn--subtle" href="{{ urls.calendar }}" title="Add to calendar"><i class="n-i n-i--cal" aria-hidden="true"></i><span class="n-hide-s">Calendar</span></a>{% endif %}
   </div>

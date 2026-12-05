@@ -8,7 +8,7 @@
 {% block bar %}{% if trip %}{% include "n/tripbar.html" %}{% endif %}{% endblock %}
 
 {% block content %}
-{% if messages %}
+{% if messages and not request.GET.panel %}{# in the day panel they wait for the itinerary, which reloads #}
 <ul class="n-toasts" role="status">
   {% for message in messages %}<li class="n-toast n-toast--{{ message.tags }}">{{ message }}</li>{% endfor %}
 </ul>

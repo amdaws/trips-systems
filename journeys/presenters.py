@@ -1,13 +1,15 @@
 """Turn a trip into what the pages show: the day-by-day plan, map data, stops, stays and activities.
 
-Who's looking decides what's shown. Transport, stays and activities are each Public or Private.
-- Visitors (full=False) see public items only. Flights and trains show the airline or railway
-  and times rounded up to the quarter hour, never the number; stays show the city and dates,
-  never the hotel; metro and taxi directions are fine (no hotel position). A public journey that
-  starts or ends at a hotel (a taxi to the airport, say) reads "Hotel" in its city and isn't drawn
-  on their map.
-- The secret link, or the owner signed in (full=True), see public and private items with exact
-  times, numbers and hotel names, but no booking references, costs or private notes.
+Who's looking decides how things are shown; who may look at all is the trip's own setting (private,
+unlisted with its secret link, or public). Each transport, stay and activity is also visible (part of
+the itinerary, under its day) or hidden (only on its own page: Transport, Stays or Activities).
+- Visitors (full=False) see every item. Flights show the airline and times rounded to the hour,
+  trains the railway and times rounded up to the quarter hour, never the number; stays show the
+  city and dates, never the hotel; metro and taxi directions are fine (no hotel position). A
+  journey that starts or ends at a hotel (a taxi to the airport, say) reads "Hotel" in its city and
+  isn't drawn on their map.
+- The secret link, or the owner signed in (full=True), see exact times, numbers and hotel names,
+  but no booking references, costs or private notes.
 - The planner (private=True) sees everything, with edit links.
 """
 
@@ -36,13 +38,22 @@ def date_label(trip, value, full, fmt="%a %-d %b %Y"):
     return value.strftime(fmt)
 
 
-def legs_for(trip, full=True):
+def legs_for(trip, full=True, only_visible=False):
     legs = trip.legs.select_related("origin", "destination").order_by("depart_date", "depart_time", "id")
-    return [show_leg(leg, full) for leg in (legs if full else legs.filter(is_public=True))]
+    return [show_leg(leg, full) for leg in (legs.filter(visible=True) if only_visible else legs)]
 
 
 def _quarter_up(moment):
     return moment + timedelta(minutes=(-moment.minute) % 15)
+
+
+def _nearest_hour(moment):
+    return (moment + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+
+
+def rough_time(moment, mode):
+    """A time as visitors see it: a flight's to the nearest hour, a train's rounded up to the quarter hour."""
+    return _nearest_hour(moment) if mode == Leg.Mode.FLIGHT else _quarter_up(moment)
 
 
 def _duration(minutes):
@@ -69,7 +80,7 @@ def show_leg(leg, exact):
     depart = leg.departs_at if leg.depart_time else None
     arrive = leg.arrives_at
     if leg.rough:
-        depart, arrive = depart and _quarter_up(depart), arrive and _quarter_up(arrive)
+        depart, arrive = depart and rough_time(depart, leg.mode), arrive and rough_time(arrive, leg.mode)
     leg.shown_departs_at, leg.shown_arrives_at = depart, arrive
     leg.shown_depart = f"{depart:%H:%M}" if depart else ""
     leg.shown_arrive = f"{arrive:%H:%M}" if arrive else ""
@@ -83,14 +94,15 @@ def show_leg(leg, exact):
     return leg
 
 
-def timeline(trip, private=False, full=False, activities=False):
+def timeline(trip, private=False, full=False, activities=False, only_visible=False):
     """Days in order, each with its blocks of transport (and, with activities=True, the day's
     activities). Each flight, train or boat gets leg.transfers: the metro or taxi to the hotel
-    after it and from the hotel before it, for the stays this viewer may see."""
+    after it and from the hotel before it. With only_visible, the itinerary's own view: what is
+    hidden (only on its own page) is left out."""
     full = full or private
-    moves = metro.transfers_by_leg(trip, public_only=not full, exact=full)
+    moves = metro.transfers_by_leg(trip, exact=full)
     legs_by_date = defaultdict(list)
-    for leg in legs_for(trip, full):
+    for leg in legs_for(trip, full, only_visible):
         leg.transfers = moves.get(leg.pk)
         legs_by_date[leg.depart_date].append(leg)
 
@@ -102,7 +114,7 @@ def timeline(trip, private=False, full=False, activities=False):
             entries[leg.block].append(("leg", leg.sort_key, leg))
         if activities:
             for item in day.items.all():
-                if full or item.is_public:
+                if item.visible or not only_visible:
                     entries[item.block].append(("item", item.sort_key, item))
                     all_items.append(item)
         blocks = [
@@ -190,7 +202,7 @@ def itinerary(trip, full=False, stop_list=None):
         rows.append({"band": True, "range": f"{first}–{last}" if last != first else str(first), "text": text})
         quiet.clear()
 
-    for day in timeline(trip, full=full):
+    for day in timeline(trip, full=full, only_visible=True):
         legs = _in_travel_order([entry["obj"] for block in day["blocks"] for entry in block["entries"] if entry["type"] == "leg"])
         if not legs:
             quiet.append(day)
@@ -216,9 +228,8 @@ def itinerary(trip, full=False, stop_list=None):
 
 
 def stay_list(trip, full=False):
-    """The stays this viewer may see, with their metro and taxi transfers (stay.metro_view)."""
-    stays = trip.stays.select_related("city", "location")
-    stays = metro.for_stays(trip, stays if full else stays.filter(is_public=True), exact=full)
+    """The trip's stays, with their metro and taxi transfers (stay.metro_view; for visitors, no hotel position)."""
+    stays = metro.for_stays(trip, trip.stays.select_related("city", "location"), exact=full)
     for stay in stays:
         stay.day_number = (stay.check_in_date - trip.start_date).days + 1
     return stays
@@ -236,34 +247,29 @@ def weather_text(entry):
 def stay_extras(trip, stays, full=False):
     """Add to each stay what the Stays pages show beside it: the trip days it covers (first_day,
     last_day), the weather for its city on those nights, whether its check-in and check-out times
-    may be shown, and the activities planned on its days (only the public ones for visitors)."""
+    may be shown, and the activities planned on its days."""
     weather_for = {}
     for stop in stops(trip):
         for stay in stop["stays"]:
             weather_for[stay.pk] = stop["weather"]
     items = Item.objects.filter(day__trip=trip).select_related("day").order_by("day__date", "order", "start_time", "id")
-    items = list(items if full else items.filter(is_public=True))
+    items = list(items)
     for stay in stays:
         stay.first_day = (stay.check_in_date - trip.start_date).days + 1
         stay.last_day = (stay.check_out_date - trip.start_date).days + 1
         stay.weather = weather_for.get(stay.pk)
         stay.weather_text = weather_text(stay.weather)
-        stay.show_times = full or stay.is_public
+        stay.show_times = True
         stay.planned = [item for item in items if stay.check_in_date <= item.day.date < stay.check_out_date]
     return stays
 
 
 def stay_cards(trip, full=False):
-    """The public Stays page: every stay this viewer may see in full (with its metro or taxi
-    transfers), and for visitors the private stays too, with only their city, days and weather
-    (never the hotel, its station or the way there)."""
-    shown = {stay.pk: stay for stay in stay_list(trip, full)}
-    cards = []
-    for stay in trip.stays.select_related("city", "location").order_by("check_in_date", "id"):
-        card = shown.get(stay.pk) or stay
-        card.city_only = stay.pk not in shown
-        card.city_label, card.city_local = nights.city_of(stay)[:2]
-        cards.append(card)
+    """The public Stays page: every stay, with its metro or taxi transfers; visitors get its city, days,
+    weather and the way there, never the hotel (its name and address are for full viewers only)."""
+    cards = sorted(stay_list(trip, full), key=lambda stay: (stay.check_in_date, stay.id))
+    for card in cards:
+        card.city_label, card.city_local = nights.city_of(card)[:2]
     return stay_extras(trip, cards, full)
 
 
@@ -271,7 +277,7 @@ def activity_days(trip, full=False):
     """The activities this viewer may see, by day (with the city that night's stay is in), with
     directions from that night's hotel."""
     items = Item.objects.filter(day__trip=trip).select_related("day", "place").order_by("day__date", "order", "start_time", "id")
-    items = metro.for_activities(trip, items if full else items.filter(is_public=True), exact=full)
+    items = metro.for_activities(trip, items, exact=full)
     night_names = nights.night_names(trip)
     days = []
     for item in items:
@@ -279,6 +285,72 @@ def activity_days(trip, full=False):
             days.append({"day": item.day, "label": date_label(trip, item.day.date, full, "%a %-d %b"),
                          "night": night_names.get(item.day.date), "items": []})
         days[-1]["items"].append(item)
+    return days
+
+
+def day_titles(trip):
+    """{date: title} for a trip's days, as the planner's itinerary and the activity form's day list show them:
+    the title of a visible activity marked all day, else the city slept in that night (Aaron, 5 Dec 2026), else, with no
+    stay that night, where the day's visible travel ends."""
+    titles = {}
+    for leg in trip.legs.filter(visible=True).select_related("destination").order_by("depart_date", "depart_time", "id"):
+        titles[leg.depart_date] = leg.destination.city_name
+    titles.update({night: nights.city_of(stay)[0] for night, stay in nights.by_night(trip).items()})
+    all_day = Item.objects.filter(day__trip=trip, all_day=True, visible=True).select_related("day")
+    for item in sorted(all_day, key=lambda i: (i.day.date, i.start_time or time(0), i.order, i.id), reverse=True):
+        titles[item.day.date] = item.title   # the earliest wins
+    return titles
+
+
+BLOCK_START = {Block.NIGHT: time(0), Block.MORNING: time(6), Block.AFTERNOON: time(12), Block.EVENING: time(18)}
+EVENT_ORDER = {"check_out": 0, "leg": 1, "item": 2, "check_in": 3}
+MOVE_ICONS = {"flight": "plane", "hsr": "train", "train": "train", "metro": "metro", "boat": "boat", "ferry": "boat",
+              "walk": "walk", "bus": "bus", "shuttle": "bus"}
+
+
+def planner_days(trip):
+    """The planner's itinerary (the New look's trip page): each day with only what is visible on the itinerary.
+    The short list shows its date, its title (day_titles), its journeys ("Guilin → Chengdu", with a plane or train),
+    where it sleeps ("Guilin (Ritz-Carlton)", a hidden stay by its city alone) and its first three timed activities;
+    the day panel shows everything visible that day in order: all-day activities first, then journeys, activities
+    and stays (checking in and out) by time."""
+    titles = day_titles(trip)
+    sleeping = nights.by_night(trip)
+    stays = list(trip.stays.filter(visible=True).select_related("city", "location"))
+    days = timeline(trip, private=True, activities=True, only_visible=True)
+    for day in days:
+        date_ = day["day"].date
+        legs, items = [], []
+        for block in day["blocks"]:
+            for entry in block["entries"]:
+                (legs if entry["type"] == "leg" else items).append(entry["obj"])
+        legs = _in_travel_order(legs)
+        for leg in legs:
+            leg.icon = MOVE_ICONS.get(leg.mode_class, "car")
+        all_day = [item for item in items if item.all_day]
+        timed = sorted((item for item in items if not item.all_day), key=lambda i: (i.start_time is None, i.sort_key))
+        stay = sleeping.get(date_)
+        shown_stay = stay if stay and stay.visible else None
+        # In the day's order: by time, or, without one, from the start of its part of the day (a check-in at 15:00,
+        # a check-out at 10:00); at the same time, out of one hotel, then travel, then plans, then into the next.
+        events = [("leg", leg.depart_time, leg.depart_time or BLOCK_START[leg.block], leg) for leg in legs]
+        events += [("item", item.start_time, item.start_time or BLOCK_START[item.block], item) for item in timed]
+        for s in stays:
+            if s.check_out_date == date_:
+                events.append(("check_out", s.check_out_time, s.check_out_time or time(10), s))
+            if s.check_in_date == date_:
+                events.append(("check_in", s.check_in_time, s.check_in_time or time(15), s))
+        events.sort(key=lambda e: (e[2], EVENT_ORDER[e[0]]))
+        day.update({
+            "date": date_,
+            "title": titles.get(date_) or (legs[-1].destination.city_name if legs else ""),
+            "legs": legs,
+            "sleep": ({"city": nights.city_of(stay)[0], "name": shown_stay.name or shown_stay.label if shown_stay else ""} if stay else None),
+            "preview": timed[:3],
+            "more": max(0, len(timed) - 3),
+            "all_day": all_day,
+            "events": [{"kind": kind, "time": at, "obj": obj} for kind, at, _key, obj in events],
+        })
     return days
 
 
@@ -384,10 +456,9 @@ def map_data(trip, private=False, full=False):
 
 def timetable_networks(trip, full=True):
     """Brisbane, Melbourne or Sydney, where the trip stays or travels on the ground (not just flies).
-    Every viewer sees each night's city, so all stays count; visitors' journeys are the public ones."""
+    Every viewer sees each night's city and every journey, so all of them count."""
     points = [stay.city.coords for stay in trip.stays.select_related("city") if stay.city]
-    legs = trip.legs.exclude(mode=Leg.Mode.FLIGHT)
-    for leg in (legs if full else legs.filter(is_public=True)).select_related("origin", "destination"):
+    for leg in trip.legs.exclude(mode=Leg.Mode.FLIGHT).select_related("origin", "destination"):
         points += [leg.origin.coords, leg.destination.coords]
     return transit.networks_near(points)
 
@@ -401,7 +472,6 @@ def hotel_pins(trip, full=True):
         pin = {
             "id": stay.pk,
             "label": stay.label,  # never the hotel's name: Stay.save() sees to that
-            "public": stay.is_public,
             "dates": date_label(trip, stay.check_in_date, full, "%-d %b") + " – " + date_label(trip, stay.check_out_date, full, "%-d %b"),
             "days": [(stay.check_in_date - trip.start_date).days + 1 + i for i in range(stay.nights)],
             "metro": view.get("station"),
@@ -443,10 +513,11 @@ def countdown(trip, full, now=None):
     if not trip.show_countdown or (trip.hide_dates and not full):
         return None
     now = now or timezone.now()
-    zone, target = trip.countdown_zone(public_only=not full), trip.countdown_target(public_only=not full)
-    rough = not full and not trip.countdown_to  # visitors see departures rounded up to the quarter hour, as on the itinerary
+    zone, target = trip.countdown_zone(), trip.countdown_target()
+    rough = not full and not trip.countdown_to  # visitors see the departure rounded, as on the itinerary
+    first = trip.first_departure()
     if rough:
-        target = _quarter_up(target.astimezone(zone)).replace(second=0, microsecond=0)
+        target = rough_time(target.astimezone(zone), first.mode if first else None).replace(second=0, microsecond=0)
     end = datetime.combine(trip.end_date + timedelta(days=1), time(0), tzinfo=zone)
     if now >= end:
         return None
@@ -454,7 +525,6 @@ def countdown(trip, full, now=None):
         day = (now.astimezone(zone).date() - trip.start_date).days + 1
         return {"underway": True, "day": max(1, min(day, trip.duration_days)), "of": trip.duration_days}
     left = int((target - now).total_seconds())
-    first = trip.first_departure(public_only=not full)
     local = target.astimezone(zone)
     return {
         "target": target.isoformat(), "days": left // 86400, "hours": left % 86400 // 3600, "minutes": left % 3600 // 60, "seconds": left % 60,

@@ -4,7 +4,7 @@
     <div class="journey-detail__heading">
       <span class="mode mode--{{ leg.mode_class }}">{{ leg.mode_label }}{% if leg.shown_number %} · {{ leg.shown_number }}{% endif %}</span>
       <h2 class="journey-detail__title">{% if leg.same_city %}{{ leg.origin.city_name }}{% else %}{{ leg.origin.city_name }} → {{ leg.destination.city_name }}{% endif %}</h2>
-      <p class="small muted">{{ leg.day_label }}{% if full or not trip.hide_dates %} · Day {{ leg.day_number }}{% endif %}{% if full and not leg.is_public %} <span class="badge">Private</span>{% endif %}{% if full and leg.booking %} {% include "journeys/_booked_badge.html" %}{% endif %}</p>
+      <p class="small muted">{{ leg.day_label }}{% if full or not trip.hide_dates %} · Day {{ leg.day_number }}{% endif %}{% if full and leg.booking %} {% include "journeys/_booked_badge.html" %}{% endif %}</p>
       {% if full and leg.booking.opens %}<p class="small booking-note{% if leg.booking.on_sale %} to-book__warn{% endif %}">{% if leg.booking.on_sale %}Tickets have been on sale since {{ leg.booking.opens|date:"D j M" }}{% else %}Tickets go on sale {{ leg.booking.opens|date:"D j M" }}{% endif %}</p>{% endif %}
     </div>
     <button type="button" class="icon-btn" data-close-journey aria-label="Close journey details">
@@ -46,12 +46,4 @@
   {% for t in leg.transfers.after %}{% include "journeys/_transfer.html" with show_map_buttons=True %}{% endfor %}
 
 
-  {% if user.is_staff %}
-  <form method="post" action="{% url 'manage:leg_toggle' trip.pk leg.pk %}" class="visibility-row">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <span class="visibility-row__text"><strong>{% if leg.is_public %}Visible to everyone{% else %}Only the trip's planners and the secret link{% endif %}</strong><span class="small muted">{% if leg.is_public %}Visitors see rounded times and no number{% else %}Switch on to show it on the trip page{% endif %}</span></span>
-    <button type="submit" class="switch" role="switch" aria-checked="{% if leg.is_public %}true{% else %}false{% endif %}"><span class="switch__track" aria-hidden="true"></span> {% if leg.is_public %}Public{% else %}Private{% endif %}</button>
-  </form>
-  {% endif %}
 </article>

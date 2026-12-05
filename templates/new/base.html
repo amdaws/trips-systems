@@ -1,21 +1,25 @@
 {% load static %}<!doctype html>
-{# The New look's frame (core/looks.py). Pages without a New layout of their own are drawn inside it from the Original's templates. #}
-<html lang="en-AU" data-look="new" data-look-path="{{ look_cookie_path }}">
+{% comment %} The New look's frame (core/looks.py). Pages without a New layout of their own are drawn inside it from the Original's templates.
+   ?panel=1: a planning form shown inside the itinerary's day panel (js/itinerary.js): just the page, no top bar, footer or Hub
+   menu, light or dark as the itinerary around it. {% endcomment %}
+{% with panel=request.GET.panel %}
+<html lang="en-AU" data-look="new" data-look-path="{{ look_cookie_path }}"{% if panel %} data-panel{% endif %}>
 <head>
   <meta charset="utf-8">
-  {% if hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{% endif %}
+  {% if panel %}<script nonce="{{ csp_nonce }}">try{var p=parent!==window&&parent.document.documentElement.getAttribute("data-theme");if(p)document.documentElement.setAttribute("data-theme",p)}catch(e){}</script>{% elif hub_kit %}<script src="/kit/hub-kit.js" data-app="planner" data-corner="bottom-right" data-theme-attr="data-theme" data-keys="planner:look|planner:map"></script>{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ site.name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ site.tagline }}{% endblock %}">
   <meta name="theme-color" content="#050506">
-  {% if not hub_kit %}<script nonce="{{ csp_nonce }}">try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>{% endif %}{# in the Hub, its kit sets the theme #}
+  {% if not hub_kit and not panel %}<script nonce="{{ csp_nonce }}">try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>{% endif %}{# in the Hub, its kit sets the theme #}
   {% include "_look_head.html" %}
   {% if hub_mode %}<link rel="stylesheet" href="/kit/fonts/lexend.css"><link rel="stylesheet" href="/kit/fonts/b612.css">{% endif %}{# the Hub's own typefaces #}
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/n.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="n {% block body_class %}{% endblock %}">
+<body class="n {% if panel %}n-panel{% else %}{% block body_class %}{% endblock %}{% endif %}">
+  {% if not panel %}
   <div class="n-sky" aria-hidden="true"><span></span><span></span></div>
 
   <header class="n-top" data-map-overlay>
@@ -42,17 +46,21 @@
   </header>
 
   {% block bar %}{% endblock %}
+  {% endif %}
 
   <main id="main" class="n-main">
     {% block content %}{% endblock %}
   </main>
 
+  {% if not panel %}
   <footer class="n-foot">
     <p>{{ site.name }} · <a href="{% url 'core:legals' %}">Legals</a> · <a href="{% url 'core:changelog' %}">What's new</a></p>
     {% block footer_extra %}{% endblock %}
   </footer>
+  {% endif %}
   <script src="{% static 'js/theme.js' %}"></script>
   <script src="{% static 'js/look.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
+{% endwith %}

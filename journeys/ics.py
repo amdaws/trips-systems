@@ -74,11 +74,10 @@ def build(trip, private=False, full=False):
         if stay:
             details.append(f"Overnight: {nights.city_of(stay)[0]}")
         for item in day.items.all():
-            if full or item.is_public:
-                details.append(f"• {item.title}")
+            details.append(f"• {item.title}")
         lines += _event(f"day-{day.pk}", f"{trip.title} · {title}", day.date, all_day=True, description="\n".join(details))
         for item in day.items.all():
-            if item.start_time and (full or item.is_public):
+            if item.start_time:
                 near = item.place or (stay and (stay.city or stay.location))  # the time zone only
                 tz = near.zone if near else timezone.get_current_timezone()
                 start = datetime.combine(day.date, item.start_time, tzinfo=tz)
@@ -89,8 +88,6 @@ def build(trip, private=False, full=False):
                                 location=item.place.name if shown else "")
 
     for leg in trip.legs.select_related("origin", "destination"):
-        if not (full or leg.is_public):
-            continue
         show_leg(leg, full)
         summary = f"{leg.mode_label} {leg.origin.city_name} → {leg.destination.city_name}"
         if leg.shown_number:

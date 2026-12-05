@@ -41,7 +41,7 @@
         <td>{% include "manage/_status_badge.html" with plan=leg %}{% if leg.booking.sale %}<br><span class="small {% if leg.booking.on_sale %}to-book__warn{% else %}muted{% endif %}">{{ leg.booking.sale }}</span>{% endif %}{% include "manage/_plan_cost.html" with plan=leg %}{% include "manage/_missing_badge.html" with plan=leg %}{% if leg.seat_class %}<br><span class="small muted">{{ leg.seat_class }}</span>{% endif %}</td>
         <td class="small">{% if leg.path_status == "ok" %}<span class="tick">✓</span> {{ leg.get_path_source_display }}{% else %}<span class="badge badge--amber">{{ leg.get_path_status_display }}</span>{% endif %}</td>
         <td class="num">
-          {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.is_public %}
+          {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.visible %}
           {% include "manage/_confirm_button.html" with plan=leg kind="leg" %}
           <a class="btn btn--small" href="{% url 'manage:leg_edit' trip.pk leg.pk %}{% if show != "all" %}?next={{ request.get_full_path|urlencode }}{% endif %}">Edit</a>
           {% if leg.mode in "train boat car bus shuttle" %}
@@ -56,6 +56,6 @@
   </table>
 </div>
 <p class="small muted">Booked: its status is Booked (adding its confirmation books it). Train tickets go on sale {{ trip.train_ticket_window }} days before the train leaves (change this in the trip's settings).</p>
-<p class="small muted">Public transport shows on the trip page for anyone (flights and trains with the airline or railway and times rounded up to the quarter hour, never the number); private transport only for you and the secret link.</p>
+<p class="small muted">Visible transport is part of the itinerary, under its day; hidden transport stays only on this page. Visitors to the trip page (if its setting lets them in) see all of it with the airline or railway, never the number: flights with times to the nearest hour, trains rounded up to the quarter hour.</p>
 <p class="small muted">Routes: flights follow the real track of a recent flight with the same number (adsb.lol's open archive, ODbL; or Flightradar24 when a token is set), or a great-circle arc where there's no coverage; trains follow OpenStreetMap railway track; boats follow the river; road trips use OSRM routing. Map data © OpenStreetMap contributors (ODbL).</p>
 {% endblock %}

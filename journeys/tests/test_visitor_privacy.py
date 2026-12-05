@@ -28,7 +28,7 @@ class HotelEndsOfJourneysTests(TestCase):
         self.hotel = Place.objects.create(name="PROBE-HOTEL-LEG", kind=Place.Kind.HOTEL, lat=22.29871, lon=114.17222,
                                           tz="Asia/Hong_Kong", country="HK", city="Hong Kong")
         self.leg = Leg.objects.create(trip=self.trip, mode=Leg.Mode.CAR, origin=self.hotel, destination=self.places["xkl"],
-                                      depart_date=date(2027, 1, 2), depart_time=time(6, 30), is_public=True)
+                                      depart_date=date(2027, 1, 2), depart_time=time(6, 30), visible=True)
 
     def test_visitors_never_see_the_hotel(self):
         for page, body in _pages(self.client, self.trip).items():
@@ -96,39 +96,46 @@ class CalendarActivityTests(TestCase):
     def test_hotel_location_only_for_full_viewers(self):
         trip, _ = sample_trip()
         hotel = Place.objects.create(name="PROBE-HOTEL-PLACE", kind=Place.Kind.HOTEL, lat=22.3, lon=114.17, tz="Asia/Hong_Kong")
-        Item.objects.create(day=trip.days.get(date=date(2027, 1, 1)), title="Rest", start_time=time(15, 0), place=hotel, is_public=True)
+        Item.objects.create(day=trip.days.get(date=date(2027, 1, 1)), title="Rest", start_time=time(15, 0), place=hotel, visible=True)
         self.assertNotContains(self.client.get(f"/trips/{trip.slug}/calendar.ics"), "PROBE-HOTEL-PLACE")
         self.assertContains(self.client.get(reverse("journeys:shared_calendar", args=[trip.share_token])), "PROBE-HOTEL-PLACE")
 
 
-class PrivateLegsTests(TestCase):
-    def test_countdown_ignores_a_private_first_leg(self):
+class EveryLegTests(TestCase):
+    """Visitors see every journey of a trip they can open (5 Dec 2026), with rounded times and no numbers."""
+
+    def test_countdown_starts_at_the_first_journey_rounded_for_visitors(self):
         trip, places = sample_trip()
         Leg.objects.create(trip=trip, mode=Leg.Mode.CAR, origin=places["hongkong"], destination=places["hkg"],
-                           depart_date=date(2026, 12, 31), depart_time=time(21, 7), is_public=False)
+                           depart_date=date(2026, 12, 31), depart_time=time(21, 7), visible=False)
         now = datetime(2026, 12, 1, tzinfo=tz.utc)
         visitor, owner = countdown(trip, False, now=now), countdown(trip, True, now=now)
-        self.assertIn("Brisbane", visitor["when"])  # the first public leg: the flight from Brisbane
-        self.assertNotIn("21:15", visitor["when"])
+        self.assertIn("about 21:15 Hong Kong time", visitor["when"])  # the drive, hidden from the itinerary only
+        self.assertNotIn("21:07", visitor["when"])
         self.assertIn("21:07", owner["when"])
 
-    def test_transit_credits_ignore_private_legs(self):
+    def test_transit_credits_count_every_journey(self):
         trip, _ = sample_trip()
         central = Place.objects.create(name="Central", kind=Place.Kind.STATION, lat=-33.883, lon=151.206, tz="Australia/Sydney", country="AU")
         town_hall = Place.objects.create(name="Town Hall", kind=Place.Kind.STATION, lat=-33.873, lon=151.207, tz="Australia/Sydney", country="AU")
         Leg.objects.create(trip=trip, mode=Leg.Mode.TRAIN, origin=central, destination=town_hall,
-                           depart_date=date(2027, 1, 3), depart_time=time(9, 0), is_public=False)
+                           depart_date=date(2027, 1, 3), depart_time=time(9, 0), visible=False)
         with mock.patch("journeys.presenters.transit.networks_near", return_value=[]) as near:
             self.client.get(f"/trips/{trip.slug}/")
-        self.assertNotIn([-33.883, 151.206], [point for call in near.call_args_list for point in call.args[0]])
+        self.assertIn([-33.883, 151.206], [point for call in near.call_args_list for point in call.args[0]])
 
     def test_midnight_departure_keeps_the_next_day_mark(self):
         trip, places = sample_trip()
         leg = Leg.objects.create(trip=trip, mode=Leg.Mode.FLIGHT, number="CX1", origin=places["hkg"], destination=places["hkg"],
                                  depart_date=date(2027, 1, 2), depart_time=time(23, 50), arrive_date=date(2027, 1, 3),
-                                 arrive_time=time(1, 10), is_public=True)
+                                 arrive_time=time(1, 10), visible=True)
         show_leg(leg, False)
-        self.assertEqual((leg.shown_depart, leg.shown_arrive, leg.shown_next_day), ("00:00", "01:15", True))
+        self.assertEqual((leg.shown_depart, leg.shown_arrive, leg.shown_next_day), ("00:00", "01:00", True))  # flights: to the nearest hour
+        train = Leg.objects.create(trip=trip, mode=Leg.Mode.TRAIN, number="Z1", origin=places["xkl"], destination=places["szn"],
+                                   depart_date=date(2027, 1, 2), depart_time=time(23, 50), arrive_date=date(2027, 1, 3), arrive_time=time(1, 10))
+        show_leg(train, False)
+        self.assertEqual((train.shown_depart, train.shown_arrive, train.shown_next_day), ("00:00", "01:15", True))  # trains: up to the quarter
+        self.assertFalse(train.shown_number)
 
 
 class CookieTests(TestCase):
@@ -218,10 +225,10 @@ class HotelTransferTests(TestCase):
         self.hotel = Place.objects.create(name="PROBE-SHUTTLE-HOTEL", kind=Place.Kind.HOTEL, lat=22.5450, lon=114.0550,
                                           tz="Asia/Shanghai", country="CN", city="Shenzhen")
         self.leg = Leg.objects.create(trip=self.trip, mode=Leg.Mode.SHUTTLE, origin=self.places["szn"], destination=self.hotel,
-                                      depart_date=date(2027, 1, 2), depart_time=time(9, 0), arrive_time=time(9, 40), is_public=True)
+                                      depart_date=date(2027, 1, 2), depart_time=time(9, 0), arrive_time=time(9, 40), visible=True)
         self.stay = Stay.objects.create(trip=self.trip, label="Shenzhen", name="Probe Stay", city=self.places["shenzhen"],
                                         location=self.hotel, check_in_date=date(2027, 1, 2), check_out_date=date(2027, 1, 3),
-                                        is_public=True)
+                                        visible=True)
         Stay.objects.filter(pk=self.stay.pk).update(metro={"taxi": {"arrival": {"place": self.hotel.pk, "minutes": 5, "km": 1.0}}})
 
     def views(self, exact):
@@ -280,7 +287,7 @@ class LabelPartOfTheHotelTests(TestCase):
 
         trip, places = sample_trip()
         stay = Stay.objects.create(trip=trip, label="Shenzhen", name="Hilton Shenzhen Futian", city=places["shenzhen"],
-                                   check_in_date=date(2027, 1, 2), check_out_date=date(2027, 1, 3), is_public=True)
+                                   check_in_date=date(2027, 1, 2), check_out_date=date(2027, 1, 3), visible=True)
         Stay.objects.filter(pk=stay.pk).update(label="Hilton")  # as saved before this check
         change = changes.record(Stay.objects.get(pk=stay.pk), "added")  # the "Recently updated" list kept it too
         importlib.import_module("journeys.migrations.0028_stay_labels_hide_hotel").hide_hotels_in_labels(django_apps, None)

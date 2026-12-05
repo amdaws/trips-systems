@@ -10,26 +10,21 @@
 {% block content %}
 {% include "journeys/_trip_header.html" %}
 <div class="container container--app page-body">
-  <p class="page-intro">Where the trip stays each night, with the weather, what's planned, and the metro or a taxi to and from the trains and flights.{% if not full %} Stays show the city and dates rather than the hotel, and only the public ones show how to get there.{% endif %}</p>
+  <p class="page-intro">Where the trip stays each night, with the weather, what's planned, and the metro or a taxi to and from the trains and flights.{% if not full %} Stays show the city and dates rather than the hotel.{% endif %}</p>
   <ol class="card-grid">
     {% for stay in stays %}
     <li class="stay-card" id="stay-{{ stay.pk }}">
       <div class="stay-card__head">
         <div>
-          {% if stay.city_only %}
-          <h2 class="stay-card__title">{{ stay.city_label }}{% if stay.city_local %} <span class="local" lang="zh">{{ stay.city_local }}</span>{% endif %}</h2>
-          {% else %}
           <h2 class="stay-card__title">{{ stay.label }}{% if stay.city and stay.city.name not in stay.label %} <span class="muted">· {{ stay.city.name }}</span>{% endif %}{% if stay.city.name_local %} <span class="local" lang="zh">{{ stay.city.name_local }}</span>{% endif %}</h2>
-          {% endif %}
           <p class="small muted">Day {{ stay.first_day }}{% if stay.last_day != stay.first_day %}–{{ stay.last_day }}{% endif %}{% if full or not trip.hide_dates %} · {{ stay.check_in_date|date:"D j M" }} – {{ stay.check_out_date|date:"D j M" }}{% endif %} · {{ stay.nights }} night{{ stay.nights|pluralize }}</p>
           {% if stay.guide_url %}<p class="small"><a href="{{ stay.guide_url }}">Guide to {{ stay.city.name }} →</a></p>{% endif %}
         </div>
-        {% if full and not stay.is_public %}<span class="badge">Private</span>{% endif %}
+        
       </div>
       {% if stay.show_times and stay.check_in_time or stay.show_times and stay.check_out_time %}<p class="small">{% if stay.check_in_time %}Check in {{ stay.check_in_time|time:"H:i" }}{% endif %}{% if stay.check_in_time and stay.check_out_time %} · {% endif %}{% if stay.check_out_time %}Check out {{ stay.check_out_time|time:"H:i" }}{% endif %}</p>{% endif %}
       {% if stay.weather_text %}<p class="small weather">{{ stay.weather_text }}</p>{% endif %}
       {% if stay.planned %}<p class="small"><a href="{{ urls.activities }}">{{ stay.planned|length }} activit{{ stay.planned|length|pluralize:"y,ies" }}</a>: {% for item in stay.planned|slice:":3" %}{{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if stay.planned|length > 3 %} and {{ stay.planned|length|add:"-3" }} more{% endif %}</p>{% endif %}
-      {% if stay.city_only %}<p class="small muted">The hotel and how to get there are private.</p>{% endif %}
       {% if full %}{% if stay.name or stay.address %}<p class="small">{% if stay.url %}<a href="{{ stay.url }}" target="_blank" rel="noopener nofollow">{{ stay.name|default:"Property page" }}</a>{% else %}{{ stay.name }}{% endif %}{% if stay.address %}<br><span class="muted">{{ stay.address }}</span>{% endif %}</p>{% endif %}{% endif %}
       {% with m=stay.metro_view %}{% if m %}
       {% if m.station %}

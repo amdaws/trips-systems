@@ -5,8 +5,10 @@ a TripChange is kept when something worth telling changed. The list then shows t
 line per plan:
 
 - The owner and the secret link see every change.
-- Visitors see only what they could see anyway: changes to public plans, without train or flight
-  numbers or hotel names. A plan made public is "added" for them, and one made private "removed".
+- Visitors see the changes to every plan of a trip they can open, without train or flight numbers or
+  hotel names (since 5 Dec 2026, when each plan's public/private switch went: who sees a trip is the
+  trip's own setting). Changes kept before then to plans that were private stay out of their list.
+  Making a plan visible or hidden on the itinerary is never listed.
 
 Each page lists its own kind of plan (the itinerary stays transport only) and links to the others.
 Stays read by their label and city everywhere, never the hotel itself.
@@ -66,7 +68,7 @@ def state(obj):
     return {
         "public": {key: _text(value) for key, value in public.items()},
         "private": {key: _text(value) for key, value in private.items()},
-        "is_public": obj.is_public,
+        "visible": obj.visible,
     }
 
 
@@ -85,8 +87,8 @@ def record(obj, action, before=None):
     if action == TripChange.Action.CHANGED:
         for part in ("public", "private"):
             changed += [key for key, value in after[part].items() if before[part].get(key) != value and key in WORDS]
-        if before["is_public"] != after["is_public"]:
-            changed.append("is_public")
+        if before.get("visible") != after.get("visible"):
+            changed.append("visible")
         if not changed:
             return None
     shown = after or before
@@ -95,7 +97,7 @@ def record(obj, action, before=None):
         data["was"] = before["public"]  # what visitors saw until now, should this make it private
     return TripChange.objects.create(
         trip_id=_trip_id(obj), kind=KINDS[type(obj)], object_id=obj.pk, action=action, data=data, changed=changed,
-        public_before=bool(before and before["is_public"]), public_after=bool(after and after["is_public"]),
+        public_before=bool(before), public_after=bool(after),   # visitors see every plan of a trip they can open (5 Dec 2026)
     )
 
 
@@ -120,7 +122,7 @@ def _seen(group, full):
             continue
         public_keys = change.data["public"].keys()
         for key in change.changed:
-            if key == "is_public" or not (full or key in public_keys):
+            if key in ("is_public", "visible") or not (full or key in public_keys):
                 continue
             if WORDS[key] not in details:
                 details.append(WORDS[key])

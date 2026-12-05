@@ -1,0 +1,8 @@
+{# All day switch for an activity: an all-day activity becomes its day's title on the itinerary, instead of the city you sleep in. Needs `item`. #}
+<form method="post" action="{% url 'manage:item_all_day' trip.pk item.pk %}" class="inline-form">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" class="switch" role="switch" aria-checked="{% if item.all_day %}true{% else %}false{% endif %}" title="{% if item.all_day %}All day: it is the day's title on the itinerary. Click to make it a timed activity{% else %}Click to make it an all-day activity: it becomes the day's title on the itinerary{% endif %}">
+    <span class="switch__track" aria-hidden="true"></span> All day
+  </button>
+</form>

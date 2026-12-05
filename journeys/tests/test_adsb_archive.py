@@ -127,9 +127,7 @@ class ArchiveTests(TestCase):
     def test_public_page_credits_adsb_lol(self):
         self.run_job(archive(cathay_day()))
         page = reverse("journeys:trip", args=[self.trip.slug])
-        self.assertNotContains(self.client.get(page), "adsb.lol</a> (ODbL)")  # visitors: only public flights' tracks count
-        self.trip.legs.update(is_public=True)
-        response = self.client.get(page)
+        response = self.client.get(page)  # visitors too: every flight of a trip they can open counts
         self.assertContains(response, '<a href="https://adsb.lol/">adsb.lol</a> (ODbL)')
         self.assertNotContains(response, "Flightradar24")
 

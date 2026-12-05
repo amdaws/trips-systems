@@ -74,7 +74,7 @@ class ActivityTests(TestCase):
         self.stay.location = place("Harbour Hotel", Place.Kind.HOTEL, 22.2990, 114.1720, country="HK", tz="Asia/Hong_Kong")
         self.stay.save()
         self.sight = place("Kowloon Park Gate", Place.Kind.ATTRACTION, 22.3050, 114.1660, country="HK", tz="Asia/Hong_Kong")
-        self.item = Item.objects.create(day=self.trip.days.get(date=date(2027, 1, 1)), title="Kowloon Park", place=self.sight, is_public=True)
+        self.item = Item.objects.create(day=self.trip.days.get(date=date(2027, 1, 1)), title="Kowloon Park", place=self.sight, visible=True)
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
 
     def run_job(self):
@@ -147,20 +147,25 @@ class ActivityTests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(self.item.directions, {"pending": True})
 
-    def test_public_and_private_switches(self):
+    def test_hidden_leaves_the_itinerary_and_nothing_else(self):
+        """Visible or hidden (5 Dec 2026): hidden takes a plan off the planner's itinerary only. It stays on its own
+        page, and visitors see every plan of a trip they can open (who can is the trip's own setting)."""
         self.run_job()
-        trip_url, activities_url = reverse("journeys:trip", args=["test-trip"]), reverse("journeys:activities", args=["test-trip"])
-        self.assertNotContains(self.client.get(trip_url), "Kowloon Park")  # activities aren't in the itinerary
-        self.client.post(reverse("manage:item_toggle", args=[self.trip.pk, self.item.pk]))  # make it private
+        self.client.cookies["planner_look"] = "new"
+        planner = reverse("manage:trip", args=[self.trip.pk])
+        self.assertContains(self.client.get(planner), "Kowloon Park")  # visible: under its day
+        self.client.post(reverse("manage:item_toggle", args=[self.trip.pk, self.item.pk]))  # hide it
+        self.assertFalse(Item.objects.get(pk=self.item.pk).visible)
+        self.assertNotContains(self.client.get(planner), "Kowloon Park")
+        self.assertContains(self.client.get(reverse("manage:activities", args=[self.trip.pk])), "Kowloon Park")
         self.client.logout()
-        self.assertNotContains(self.client.get(activities_url), "Kowloon Park")
-        shared = reverse("journeys:shared_activities", args=[self.trip.share_token])
-        self.assertContains(self.client.get(shared), "Kowloon Park")  # the secret link shows private items
-        self.assertNotContains(self.client.get(shared), "SECRET-ITEM-NOTE")
+        activities_url = reverse("journeys:activities", args=["test-trip"])
+        self.assertContains(self.client.get(activities_url), "Kowloon Park")
+        self.assertNotContains(self.client.get(activities_url), "SECRET-ITEM-NOTE")
         train = Leg.objects.get(number="G388")
-        Leg.objects.filter(pk=train.pk).update(is_public=False)
-        self.assertNotContains(self.client.get(trip_url), "Shenzhen North")
-        self.assertContains(self.client.get(reverse("journeys:shared_trip", args=[self.trip.share_token])), "Shenzhen North")
+        Leg.objects.filter(pk=train.pk).update(visible=False)
+        self.assertContains(self.client.get(reverse("journeys:trip", args=["test-trip"])), f"journey-{train.pk}")
+        self.assertNotContains(self.client.get(reverse("journeys:trip", args=["test-trip"])), "G388")
 
     def test_visitors_see_rounded_times_and_the_airline_not_the_number(self):
         self.client.logout()
@@ -176,16 +181,16 @@ class ActivityTests(TestCase):
         self.assertIn("00:50", shared)
         self.assertNotIn("SECRETREF1", shared)  # booking references stay in the planner
 
-    def test_directions_need_a_public_stay_for_visitors(self):
+    def test_visitors_get_directions_from_every_stay_never_the_hotel(self):
         self.run_job()
         url = reverse("journeys:activities", args=["test-trip"])
         self.assertContains(self.client.get(url), "Getting there from Hong Kong 1")  # signed in
         self.client.logout()
+        Stay.objects.filter(pk=self.stay.pk).update(visible=False)  # hidden from the itinerary: not from visitors
         public = self.client.get(url)
         self.assertContains(public, "Kowloon Park")
-        self.assertNotContains(public, "Getting there")  # it sets out from a private stay
-        Stay.objects.filter(pk=self.stay.pk).update(is_public=True)
-        self.assertContains(self.client.get(url), "Getting there from Hong Kong 1")
+        self.assertContains(public, "Getting there from Hong Kong 1")  # by the stay's label…
+        self.assertNotContains(public, "SECRET-HOTEL")  # …never the hotel
         self.assertContains(self.client.get(reverse("journeys:trip", args=["test-trip"])), "data-animate-leg=")  # trains play for everyone
 
 
@@ -205,12 +210,13 @@ class BulkActivityTests(TestCase):
     def post(self, **data):
         return self.client.post(self.url, data)
 
-    def test_make_public_and_private_together(self):
-        self.post(items=[self.a.pk, self.b.pk, self.stranger.pk], action="public")
-        self.assertEqual(set(Item.objects.filter(is_public=True).values_list("title", flat=True)), {"Harbour walk", "Peak Tram", "Star Ferry"})
-        self.post(items=[self.a.pk], action="private")
-        self.assertFalse(Item.objects.get(pk=self.a.pk).is_public)
-        self.assertFalse(Item.objects.get(pk=self.stranger.pk).is_public)  # another trip's activity is left alone
+    def test_make_visible_and_hidden_together(self):
+        Item.objects.update(visible=False)
+        self.post(items=[self.a.pk, self.b.pk, self.stranger.pk], action="visible")
+        self.assertEqual(set(Item.objects.filter(visible=True).values_list("title", flat=True)), {"Peak Tram", "Star Ferry"})
+        self.post(items=[self.a.pk], action="hidden")
+        self.assertFalse(Item.objects.get(pk=self.a.pk).visible)
+        self.assertFalse(Item.objects.get(pk=self.stranger.pk).visible)  # another trip's activity is left alone
 
     def test_move_to_another_day(self):
         day3 = self.trip.days.get(date=date(2027, 1, 3))
@@ -232,9 +238,9 @@ class BulkActivityTests(TestCase):
         self.assertTrue(Item.objects.filter(pk=self.stranger.pk).exists())
 
     def test_nothing_ticked(self):
-        response = self.post(action="public")
+        response = self.post(action="hidden")
         self.assertRedirects(response, reverse("manage:activities", args=[self.trip.pk]))
-        self.assertFalse(Item.objects.get(pk=self.a.pk).is_public)
+        self.assertTrue(Item.objects.get(pk=self.a.pk).visible)
 
     def test_page_offers_the_checkboxes(self):
         page = self.client.get(reverse("manage:activities", args=[self.trip.pk])).content.decode()

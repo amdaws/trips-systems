@@ -70,7 +70,7 @@
       <span class="small n-dim">{% if leg.path_status == "ok" %}<span class="tick">✓</span> {{ leg.get_path_source_display }}{% else %}<span class="badge badge--amber">{{ leg.get_path_status_display }}</span>{% endif %}</span>
     </div>
     <div class="n-board__do">
-      {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.is_public %}
+      {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.visible %}
       {% include "manage/_confirm_button.html" with plan=leg kind="leg" %}
       <a class="btn btn--small" href="{% url 'manage:leg_edit' trip.pk leg.pk %}{% if show != "all" %}?next={{ request.get_full_path|urlencode }}{% endif %}"><i class="n-i n-i--edit" aria-hidden="true"></i>Edit</a>
       {% if leg.mode in "train boat car bus shuttle" %}
@@ -86,7 +86,7 @@
 <details class="n-notes">
   <summary>About bookings, who sees what, and the routes</summary>
   <p>Booked: its status is Booked (adding its confirmation books it). Train tickets go on sale {{ trip.train_ticket_window }} days before the train leaves (change this in the trip's settings).</p>
-  <p>Public transport shows on the trip page for anyone (flights and trains with the airline or railway and times rounded up to the quarter hour, never the number); private transport only for you and the secret link.</p>
+  <p>Visible transport is part of the itinerary, under its day; hidden transport stays only on this page. Visitors to the trip page (if its setting lets them in) see all of it with the airline or railway, never the number: flights with times to the nearest hour, trains rounded up to the quarter hour.</p>
   <p>Routes: flights follow the real track of a recent flight with the same number (adsb.lol's open archive, ODbL; or Flightradar24 when a token is set), or a great-circle arc where there's no coverage; trains follow OpenStreetMap railway track; boats follow the river; road trips use OSRM routing. Map data © OpenStreetMap contributors (ODbL).</p>
 </details>
 {% endblock %}

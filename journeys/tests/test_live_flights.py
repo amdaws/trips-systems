@@ -45,7 +45,7 @@ class Flight:
         self.trip = Trip.objects.create(title="T", slug="t", start_date=date(2026, 12, 27), end_date=date(2027, 1, 31),
                                         visibility=Trip.Visibility.PUBLIC)
         self.leg = Leg.objects.create(
-            trip=self.trip, mode="flight", number="CX156", origin=self.bne, destination=self.hkg, is_public=True,
+            trip=self.trip, mode="flight", number="CX156", origin=self.bne, destination=self.hkg, visible=True,
             depart_date=date(2026, 12, 27), depart_time=time(11, 0), arrive_date=date(2026, 12, 27), arrive_time=time(18, 0),
         )
         Day.objects.create(trip=self.trip, date=date(2026, 12, 27), title="Fly to Hong Kong")
@@ -143,9 +143,9 @@ class LivePageTests(Flight, TestCase):
                 mock.patch("journeys.live_flights.get_json", return_value=answer(aircraft(*between(0.2)), at=now)):
             return self.client.get(url)
 
-    def test_visitors_see_public_flights_without_numbers(self):
+    def test_visitors_see_every_flight_without_numbers(self):
         hidden = Leg.objects.create(
-            trip=self.trip, mode="flight", number="CX100", origin=self.bne, destination=self.hkg, is_public=False,
+            trip=self.trip, mode="flight", number="CX100", origin=self.bne, destination=self.hkg, visible=False,
             depart_date=date(2026, 12, 27), depart_time=time(11, 0), arrive_time=time(18, 0),
         )
         now = TAKE_OFF + timedelta(hours=1)
@@ -153,8 +153,9 @@ class LivePageTests(Flight, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response["Cache-Control"])
         ids = [f["id"] for f in response.json()["flights"]]
-        self.assertEqual(ids, [self.leg.pk])
+        self.assertEqual(sorted(ids), sorted([self.leg.pk, hidden.pk]))  # hidden from the itinerary only: visitors see it
         self.assertNotIn(b"CX156", response.content)
+        self.assertNotIn(b"CX100", response.content)
         self.assertNotIn(b"CPA", response.content)
         shared = self.get(f"/s/{self.trip.share_token}/live.json", now)
         self.assertEqual(sorted(f["id"] for f in shared.json()["flights"]), sorted([self.leg.pk, hidden.pk]))

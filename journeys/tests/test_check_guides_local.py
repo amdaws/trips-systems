@@ -64,7 +64,7 @@ class LocalNameTests(PlannerCase):
 
     def test_never_on_public_pages(self):
         Trip.objects.filter(pk=self.trip.pk).update(visibility=Trip.Visibility.PUBLIC)
-        Stay.objects.filter(label="Hong Kong 1").update(name_local="秘密酒店", address_local="秘密地址", is_public=True)
+        Stay.objects.filter(label="Hong Kong 1").update(name_local="秘密酒店", address_local="秘密地址", visible=True)
         self.client.logout()
         for name in ("trip", "stays", "activities"):
             page = self.client.get(reverse(f"journeys:{name}", args=[self.trip.slug])).content.decode()

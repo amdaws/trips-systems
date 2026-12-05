@@ -71,8 +71,8 @@ def _page(request, trip, token, full, template, tab, stops=None, **extra):
         "timetable_credits": ", ".join(transit.CITIES[n.slug]["credit"] for n in presenters.timetable_networks(trip, full)),
         "stops": _with_guides(request, trip, token, presenters.stops(trip) if stops is None else stops),
         "summary": presenters.summary(trip, full),
-        "stay_count": trip.stays.count() if full else trip.stays.filter(is_public=True).count(),
-        "activity_count": Item.objects.filter(day__trip=trip, **({} if full else {"is_public": True})).count(),
+        "stay_count": trip.stays.count(),
+        "activity_count": Item.objects.filter(day__trip=trip).count(),
         **extra,
     }
     return _respond(render(request, template, context), token, full)
@@ -88,7 +88,7 @@ def trip_detail(request, slug=None, token=None):
     return _page(
         request, trip, token, full, "journeys/trip.html", "itinerary", stops=stops,
         rows=rows, journeys=journeys, travel_days=sum(1 for row in rows if not row["band"]), countdown=presenters.countdown(trip, full),
-        track_sources=set((trip.legs if full else trip.legs.filter(is_public=True))  # credits for the tracks this viewer sees
+        track_sources=set(trip.legs  # credits for the tracks this viewer sees
                           .filter(path_source__in=[Leg.PathSource.FLOWN, Leg.PathSource.ARCHIVE, Leg.PathSource.LIVE])
                           .values_list("path_source", flat=True)),
     )
@@ -124,7 +124,7 @@ def trip_stop(request, place_pk, slug=None, token=None):
     stop = stops[index]
     items = Item.objects.filter(day__trip=trip, day__date__range=(stop["first"], stop["last"] + timedelta(days=1))).select_related("day")
     planned = [{"title": item.title, "when": presenters.date_label(trip, item.day.date, full, "%a %-d %b")}
-               for item in (items if full else items.filter(is_public=True)).order_by("day__date", "start_time", "id")]
+               for item in items.order_by("day__date", "start_time", "id")]
     return _page(
         request, trip, token, full, "journeys/stop.html", "stays", stops=stops, stop=stop, guide=stop["guide"],
         pinyin=guides.pinyin(stop["place"]), previous=stops[index - 1] if index else None,
@@ -155,7 +155,7 @@ def trip_live(request, slug=None, token=None):
         response = JsonResponse({"flights": [], "poll": None})
     else:
         legs = trip.legs.filter(mode=Leg.Mode.FLIGHT).select_related("origin", "destination")
-        response = JsonResponse(live_flights.for_trip(list(legs if full else legs.filter(is_public=True))))
+        response = JsonResponse(live_flights.for_trip(list(legs)))   # no flight numbers in it, whoever asks
     patch_cache_control(response, no_store=True, **({"private": True} if full else {}))
     return _respond(response, token, full)
 

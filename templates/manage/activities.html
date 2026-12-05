@@ -11,15 +11,15 @@
     <a class="btn btn--primary" href="{% url 'manage:item_create' trip.pk %}?next={{ request.path|urlencode }}">Add a sight</a>
   </div>
 </div>
-<p class="small muted">Sights and plans for each day. Add one from a map or web link, and how to get there from that night's hotel (metro from MetroMan, or a taxi time) is worked out in the background within a few minutes. Public activities appear on the trip's Activities page for anyone; private ones only for you and the secret link. Tick several to change or delete them together (shift-click ticks a run). Costs are per person: each shows its total, then the cost per person × people (People starts at the trip's travellers in Settings; Set people changes it for the ticked ones).</p>
+<p class="small muted">Sights and plans for each day. Add one from a map or web link, and how to get there from that night's hotel (metro from MetroMan, or a taxi time) is worked out in the background within a few minutes. Visible activities are part of the itinerary, under their day; hidden ones stay only on this page. An all-day activity becomes its day's title on the itinerary. Who can see the trip at all is its own setting (Settings), and visitors see every activity. Tick several to change or delete them together (shift-click ticks a run). Costs are per person: each shows its total, then the cost per person × people (People starts at the trip's travellers in Settings; Set people changes it for the ticked ones).</p>
 
 {% if days %}
 <form id="bulk-form" method="post" action="{% url 'manage:activities_bulk' trip.pk %}" class="bulk-bar" data-bulk-bar>
   {% csrf_token %}
   <label class="bulk-bar__all"><input type="checkbox" data-bulk-all> <span data-bulk-count>Select all</span></label>
   <div class="bulk-bar__actions">
-    <button type="submit" class="btn btn--small" name="action" value="public" data-bulk-action>Make public</button>
-    <button type="submit" class="btn btn--small" name="action" value="private" data-bulk-action>Make private</button>
+    <button type="submit" class="btn btn--small" name="action" value="visible" data-bulk-action>Make visible</button>
+    <button type="submit" class="btn btn--small" name="action" value="hidden" data-bulk-action>Hide from the itinerary</button>
     <span class="bulk-bar__move">
       <label class="visually-hidden" for="bulk-day">Move to day</label>
       <select id="bulk-day" name="day" class="input input--small" data-bulk-action>
@@ -52,11 +52,11 @@
       <input type="checkbox" class="bulk-check" form="bulk-form" name="items" value="{{ item.pk }}" id="pick-{{ item.pk }}" data-bulk-item data-day="{{ group.day.pk }}">
       <div class="activity__content stack" style="--stack: .25rem">
       <div class="cluster" style="justify-content: space-between">
-        <label for="pick-{{ item.pk }}"><strong>{{ item.title }}</strong>{% if item.start_time %} <span class="muted">{{ item.start_time|time:"H:i" }}</span>{% endif %}</label>
+        <label for="pick-{{ item.pk }}"><strong>{{ item.title }}</strong>{% if item.all_day %} <span class="muted">all day</span>{% elif item.start_time %} <span class="muted">{{ item.start_time|time:"H:i" }}</span>{% endif %}</label>
         <span class="cluster small">
           <span>{% include "manage/_status_badge.html" with plan=item %}{% include "manage/_plan_cost.html" with plan=item %}{% include "manage/_missing_badge.html" with plan=item %}</span>
           {% include "manage/_confirm_button.html" with plan=item kind="item" %}
-          {% url 'manage:item_toggle' trip.pk item.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=item.is_public %}
+          {% url 'manage:item_toggle' trip.pk item.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=item.visible %}{% include "manage/_all_day_toggle.html" %}
           <a href="{% url 'manage:item_edit' trip.pk item.pk %}?next={{ request.path|urlencode }}">Edit</a>
           <a href="{% url 'manage:day' trip.pk group.day.date|date:'Y-m-d' %}">Day plan</a>
         </span>

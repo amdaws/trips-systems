@@ -132,7 +132,7 @@ class ReviewTests(TestCase):
         self.assertEqual((item.title, item.day.date, item.start_time, item.address),
                          ("Sydney Harbour BridgeClimb", date(2027, 1, 6), time(10, 15), "3 Cumberland Street, The Rocks NSW 2000"))
         self.assertIn("Booked with Klook: ref KL12345678", item.private_notes)
-        self.assertFalse(item.is_public)  # booking details stay private
+        self.assertTrue(item.visible)  # on the itinerary under its day; the booking details stay in its private notes
         line = BudgetItem.objects.get()
         self.assertEqual((line.category, line.actual, line.actual_currency), ("activity", Decimal("698.00"), "AUD"))
 

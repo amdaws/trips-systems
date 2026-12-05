@@ -136,7 +136,7 @@ def add_drive(trip, leg):
             trip=trip, mode=Leg.Mode.CAR, origin=origin, destination=destination,
             depart_date=depart.date(), depart_time=depart.time().replace(second=0, microsecond=0),
             arrive_date=arrive.date() if arrive.date() != depart.date() else None, arrive_time=arrive.time().replace(second=0, microsecond=0),
-            is_public=False, status=Leg.Status.PLANNED,
+            status=Leg.Status.PLANNED,
             notes=(f"Via {', '.join(main)}. " if main else "") + (f"Toll roads: {', '.join(tolls)}. " if tolls else "") +
                   f"About {round(float(leg.get('metres') or 0) / 1000, 1)} km, timed for clear roads. Added from the journey planner.",
             path=_path(leg.get("path"), start, end), path_source=Leg.PathSource.DRIVE, path_status=Leg.PathStatus.OK,
@@ -169,7 +169,7 @@ def add_rides(trip, legs):
                 trip=trip, mode=MODES[leg["mode"]], number=line if len(line) <= 20 else "", operator=_text(leg.get("operator"), 100),
                 origin=origin, destination=destination, depart_date=depart.date(), depart_time=depart.time().replace(second=0, microsecond=0),
                 arrive_date=arrive.date() if arrive.date() != depart.date() else None, arrive_time=arrive.time().replace(second=0, microsecond=0),
-                is_public=False, status=Leg.Status.PLANNED, notes=". ".join(note for note in notes if note),
+                status=Leg.Status.PLANNED, notes=". ".join(note for note in notes if note),
                 path=path, path_source=Leg.PathSource.TIMETABLE, path_status=Leg.PathStatus.OK,
                 path_message=f"{line or leg['mode'].title()} · {minutes} min (from the journey planner)"[:300], path_updated=timezone.now(),
             ))
@@ -220,7 +220,7 @@ def add_china_train(trip, train):
         leg = Leg.objects.create(
             trip=trip, mode=Leg.Mode.TRAIN, number=number, operator="China Railway", origin=origin, destination=destination,
             depart_date=day, depart_time=time.fromisoformat(depart), arrive_date=day + timedelta(days=days) if days else None,
-            arrive_time=time.fromisoformat(arrive), is_public=False, status=Leg.Status.PLANNED,
+            arrive_time=time.fromisoformat(arrive), status=Leg.Status.PLANNED,
             notes=" ".join(notes) + " Added from the journey planner.",
         )
     routing.refresh_path(leg, allow_network=False)  # traced along the railway by the background job
@@ -253,7 +253,7 @@ def add_flight(trip, wanted):
             trip=trip, mode=Leg.Mode.FLIGHT, number=number, operator=airline[:100], origin=origin, destination=destination,
             depart_date=depart_day, depart_time=time.fromisoformat(found["depart"]),
             arrive_date=arrive_day if arrive_day != depart_day else None, arrive_time=time.fromisoformat(found["arrive"]),
-            is_public=False, status=Leg.Status.PLANNED,
+            status=Leg.Status.PLANNED,
             notes=" · ".join(d for d in details if d) + (". " if any(details) else "") + "Times from AeroDataBox's schedule. Added from the journey planner.",
         )
     routing.refresh_path(leg, allow_network=False)  # an arc now; the real track later, as for other flights

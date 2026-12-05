@@ -188,7 +188,7 @@ class SafetyTests(TestCase):
 
         hotel = Place.objects.create(kind=Place.Kind.HOTEL, name="SECRET-HOTEL-PLACE", lat=22.3, lon=114.17, tz="Asia/Hong_Kong")
         day = self.trip.days.first()
-        Item.objects.create(day=day, title="Check in", place=hotel, is_public=True)
+        Item.objects.create(day=day, title="Check in", place=hotel, visible=True)
         self.trip.visibility = Trip.Visibility.PUBLIC
         self.trip.save()
         self.client.logout()
@@ -229,10 +229,10 @@ class BulkStayTests(TestCase):
         self.assertEqual(list(Stay.objects.values_list("label", flat=True)), ["Not this trip"])
 
     def test_public_and_private_together(self):
-        self.post(stays=[self.first.pk, self.second.pk], action="public")
-        self.assertEqual(Stay.objects.filter(trip=self.trip, is_public=True).count(), 2)
-        self.post(stays=[self.second.pk], action="private")
-        self.assertFalse(Stay.objects.get(pk=self.second.pk).is_public)
+        self.post(stays=[self.first.pk, self.second.pk], action="visible")
+        self.assertEqual(Stay.objects.filter(trip=self.trip, visible=True).count(), 2)
+        self.post(stays=[self.second.pk], action="hidden")
+        self.assertFalse(Stay.objects.get(pk=self.second.pk).visible)
 
     def test_nothing_ticked_and_visitors(self):
         self.assertRedirects(self.post(action="delete"), reverse("manage:stays", args=[self.trip.pk]))

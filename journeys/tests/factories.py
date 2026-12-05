@@ -36,16 +36,16 @@ def sample_trip(visibility=Trip.Visibility.PUBLIC, **extra):
         d = date(2027, 1, 1 + offset)
         days[d.day] = Day.objects.create(trip=trip, date=d, title=title, overnight=places[city] if city else None, notes="SECRET-DAY-NOTE")
     Item.objects.create(day=days[1], title="Harbour walk", start_time=time(19, 0), description="Evening stroll", private_notes="SECRET-ITEM-NOTE",
-                        is_public=True)
-    Item.objects.create(day=days[2], title="Hidden plan", is_public=False)
+                        visible=True)
+    Item.objects.create(day=days[2], title="Hidden plan", visible=False)
     flight = Leg.objects.create(
         trip=trip, mode=Leg.Mode.FLIGHT, number="CX156", origin=places["bne"], destination=places["hkg"],
         depart_date=date(2027, 1, 1), depart_time=time(0, 50), arrive_time=time(7, 20), booking_ref="SECRETREF1", status=Leg.Status.BOOKED,
-        operator="Cathay Pacific", is_public=True,
+        operator="Cathay Pacific", visible=True,
     )
     train = Leg.objects.create(
         trip=trip, mode=Leg.Mode.TRAIN, number="G388", origin=places["xkl"], destination=places["szn"],
-        depart_date=date(2027, 1, 2), depart_time=time(7, 20), arrive_time=time(7, 44), notes="SECRET-LEG-NOTE", is_public=True,
+        depart_date=date(2027, 1, 2), depart_time=time(7, 20), arrive_time=time(7, 44), notes="SECRET-LEG-NOTE", visible=True,
     )
     for leg in (flight, train):
         refresh_path(leg, allow_network=False)

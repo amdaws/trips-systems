@@ -1,6 +1,6 @@
 {% comment %}
-Day-by-day plan. Visitors get rounded times for flights and trains (leg.rough); full viewers (secret link, signed in)
-exact times, numbers and Private badges; the planner (private) also bookings, private notes and edit links.
+Day-by-day plan. Visitors get rounded times for flights and trains (leg.rough) and no numbers; full viewers (secret link, signed in)
+exact times and numbers; the planner (private) also bookings, private notes and edit links.
 {% endcomment %}
 <ol class="timeline list-plain">
   {% for d in days %}
@@ -25,7 +25,7 @@ exact times, numbers and Private badges; the planner (private) also bookings, pr
           <span class="entry__time"{% if leg.rough %} title="About {{ leg.shown_depart }}"{% endif %}>{% if leg.rough %}~{% endif %}{{ leg.shown_depart }}</span>
           <div class="entry__body stack">
             {% for t in leg.transfers.before %}{% include "journeys/_transfer.html" %}{% endfor %}
-            <span class="cluster"><span class="mode mode--{{ leg.mode_class }}">{{ leg.mode_label }}{% if leg.shown_number %} · {{ leg.shown_number }}{% endif %}</span>{% if not leg.is_public %}{% if private or full %} <span class="badge">Private</span>{% endif %}{% endif %}</span>
+            <span class="cluster"><span class="mode mode--{{ leg.mode_class }}">{{ leg.mode_label }}{% if leg.shown_number %} · {{ leg.shown_number }}{% endif %}</span></span>
             {% include "journeys/_leg_route.html" %}
             {% if leg.operator or leg.shown_duration %}<p class="small muted">{{ leg.operator }}{% if leg.operator and leg.shown_duration %} · {% endif %}{% if leg.shown_duration %}{% if leg.rough %}about {% endif %}{{ leg.shown_duration }}{% endif %}</p>{% endif %}
             {% if leg.shown_arrive %}<p class="small muted">Arrives {% if leg.rough %}about {% endif %}{{ leg.shown_arrive }}{% if leg.shown_next_day %} the next day{% endif %}</p>{% endif %}
@@ -50,7 +50,7 @@ exact times, numbers and Private badges; the planner (private) also bookings, pr
         <div class="entry">
           <span class="entry__time">{{ item.start_time|time:"H:i" }}</span>
           <div class="entry__body stack">
-            <p class="entry__title">{{ item.title }}{% if not item.is_public %}{% if private or full %} <span class="badge">Private</span>{% endif %}{% endif %}</p>
+            <p class="entry__title">{{ item.title }}</p>
             {% if item.description %}<p class="small">{{ item.description|linebreaksbr }}</p>{% endif %}
             {% if item.place %}{% if private or item.place.kind != "hotel" %}<p class="small muted">{{ item.place.name }}{% if item.place.name_local %} <span class="local">{{ item.place.name_local }}</span>{% endif %}</p>{% endif %}{% endif %}
             {% with links=item.link_list %}{% if links %}

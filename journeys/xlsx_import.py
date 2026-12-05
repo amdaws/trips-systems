@@ -45,12 +45,12 @@ STATIONS = {
     "hong kong": ("香港西九龍", ""),
     "shenzhenbei": ("深圳北", ""),
     "shenzhenbei (north)": ("深圳北", ""),
-    "guilin": ("桂林", "The spreadsheet says 'Guilin'; Guilin station is assumed (it could be Guilin North or Guilin West). Please confirm."),
+    "guilin": ("桂林", "Guilin station is assumed (it could be Guilin North or Guilin West). Please confirm."),
     "shangri la city": ("香格里拉", ""),
     "lijiang": ("丽江", ""),
-    "chengdu": ("成都东", "The spreadsheet says 'Chengdu'; Chengdu East is assumed (it could be Chengdu West). Please confirm."),
+    "chengdu": ("成都东", "Chengdu East is assumed (it could be Chengdu West). Please confirm."),
     "huanglongjiuzhai": ("黄龙九寨", ""),
-    "chongqing": ("重庆北", "The spreadsheet says 'Chongqing'; Chongqing North is assumed (it could be Chongqing West). Please confirm."),
+    "chongqing": ("重庆北", "Chongqing North is assumed (it could be Chongqing West). Please confirm."),
     "chongqing east": ("重庆东", ""),
     "zhnagjaijeixi": ("张家界西", ""),
     "furongzhen": ("芙蓉镇", ""),
@@ -266,7 +266,7 @@ class _Importer:
                 title = URL_RE.sub(domain, title).replace("(" + domain + ")", "").strip()
             created.append(Item(day=day, block=block, title=title[:200], order=position, added_from="spreadsheet"))
         if not created and (notes or link_lines):
-            created.append(Item(day=day, block=block, title="Ideas and notes", is_public=False, added_from="spreadsheet"))
+            created.append(Item(day=day, block=block, title="Ideas and notes", visible=False, added_from="spreadsheet"))  # its page only
         if created:
             created[0].private_notes = "\n".join(self.parts(notes))
             created[0].links = "\n".join(link_lines)

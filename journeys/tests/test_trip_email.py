@@ -72,7 +72,8 @@ class TripEmailTests(TestCase):
         self.assertEqual(self.settings_form(self.japan, 3, "  Japan-Trip ").status_code, 302)
         self.japan.refresh_from_db()
         self.assertEqual(self.japan.email_address(), f"japan-trip@{DOMAIN}")
-        self.assertContains(self.client.get(reverse("manage:trip", args=[self.japan.pk]), headers=hub(3)), f"japan-trip@{DOMAIN}")
+        self.assertContains(self.client.get(reverse("manage:trip_settings", args=[self.japan.pk]), headers=hub(3)), 'value="japan-trip"')
+        self.assertNotContains(self.client.get(reverse("manage:trip", args=[self.japan.pk]), headers=hub(3)), f"japan-trip@{DOMAIN}")  # not on the itinerary (5 Dec 2026)
         self.assertEqual(self.settings_form(self.japan, 3, "").status_code, 302)
         self.japan.refresh_from_db()
         self.assertIsNone(self.japan.email_name, "an empty box takes the address away")
@@ -111,7 +112,7 @@ class TripEmailTests(TestCase):
         for n in (1, 2):   # in the inbox of everyone planning it
             self.assertContains(self.client.get(reverse("manage:imports"), headers=hub(n)), "Hotel booked")
         self.assertNotContains(self.client.get(reverse("manage:imports"), headers=hub(3)), "Hotel booked")
-        self.assertContains(self.client.get(reverse("manage:trip", args=[self.china.pk]), headers=hub(1)), "1 waiting")
+        self.assertNotContains(self.client.get(reverse("manage:trip", args=[self.china.pk]), headers=hub(1)), "Forward bookings")  # the inbox has them, not the itinerary
         self.assertEqual(self.deliver(email_from("Ann <ann@example.test>", subject="Train"), to=f"china+trains@{DOMAIN}"), "ok")
         self.assertEqual(BookingImport.objects.get(subject="Train").trip, self.china)
 

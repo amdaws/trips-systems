@@ -127,7 +127,7 @@ class AddToTripTests(TransitDirMixin, TestCase):
         self.assertContains(page, 'id="journey-trips"')
         self.assertContains(page, "Brisbane weekend")
 
-    def test_a_journeys_rides_become_private_transport(self):
+    def test_a_journeys_rides_become_transport_on_the_itinerary(self):
         self.sign_in()
         option = journey.plan(point(NEAR_ROMA), point(NEAR_BOWEN), when=at(7, 55))["options"][0]
         reply = self.add({"trip": self.trip.pk, "legs": option["legs"]})
@@ -137,7 +137,7 @@ class AddToTripTests(TransitDirMixin, TestCase):
         roma = Place.objects.get(source="timetable", name="Roma Street")
         self.assertEqual((leg.mode, leg.origin, leg.destination.name), (Leg.Mode.TRAIN, roma, "Bowen Hills"))
         self.assertEqual((leg.depart_date, leg.depart_time, leg.arrive_time), (date.today(), time(8, 0), time(8, 9)))
-        self.assertEqual((leg.is_public, leg.path_source, leg.path_status), (False, Leg.PathSource.TIMETABLE, Leg.PathStatus.OK))
+        self.assertEqual((leg.visible, leg.path_source, leg.path_status), (True, Leg.PathSource.TIMETABLE, Leg.PathStatus.OK))
         self.assertGreaterEqual(len(leg.path), 2)
         self.assertIn("journey planner", leg.notes)
 
@@ -252,7 +252,7 @@ class ChinaRailTests(TransitDirMixin, TestCase):
         self.assertEqual((leg.mode, leg.number, leg.operator, leg.origin.name), (Leg.Mode.TRAIN, "K1234", "China Railway", "Guangzhou South"))
         self.assertEqual((leg.depart_date, leg.depart_time, leg.arrive_date, leg.arrive_time), (date(2027, 1, 8), time(22, 10), date(2027, 1, 9), time(8, 5)))
         self.assertEqual((leg.destination.name_local, leg.destination.source), ("桂林北", "12306"))
-        self.assertFalse(leg.is_public)
+        self.assertTrue(leg.visible)  # on the itinerary, under its day
         self.assertIn("same day of the week", leg.notes)
         self.assertEqual(leg.path_status, Leg.PathStatus.PENDING)  # traced along the railway by the background job
         bad = dict(train, number="DROP TABLE")
@@ -332,7 +332,7 @@ class FlightSearchTests(TransitDirMixin, TestCase):
         leg = Leg.objects.get()
         self.assertEqual((leg.mode, leg.number, leg.operator, leg.origin.code, leg.destination.code), (Leg.Mode.FLIGHT, "CX138", "Cathay Pacific", "BNE", "HKG"))
         self.assertEqual((leg.depart_date, leg.depart_time, leg.arrive_date, leg.arrive_time), (date(2027, 1, 8), time(23, 55), date(2027, 1, 9), time(6, 30)))
-        self.assertFalse(leg.is_public)
+        self.assertTrue(leg.visible)
         self.assertIn("A350", leg.notes)
         self.assertEqual(missing.status_code, 400)
         self.assertIn("isn't on BNE's departures", missing.json()["error"])

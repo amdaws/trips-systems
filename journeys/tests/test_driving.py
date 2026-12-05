@@ -218,7 +218,7 @@ class DrivePlanningTests(TransitDirMixin, TestCase):
         reply = self.client.post(reverse("core:journey_add"), json.dumps({"trip": trip.pk, "legs": [drive]}), content_type="application/json")
         self.assertEqual(reply.status_code, 200, reply.content)
         leg = Leg.objects.get()
-        self.assertEqual((leg.mode, leg.depart_time, leg.is_public), (Leg.Mode.CAR, time(7, 50), False))
+        self.assertEqual((leg.mode, leg.depart_time, leg.visible), (Leg.Mode.CAR, time(7, 50), True))
         self.assertEqual((leg.path_source, leg.path_status), (Leg.PathSource.DRIVE, Leg.PathStatus.OK))
         self.assertEqual(leg.destination.name, "Bowen Hills station")
         self.assertTrue(leg.origin.name.startswith("Point in"))  # "My location" isn't a name worth keeping

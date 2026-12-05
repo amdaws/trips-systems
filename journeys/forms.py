@@ -220,8 +220,13 @@ class DayForm(forms.ModelForm):
 
 
 class TripDateChoiceField(forms.ModelChoiceField):
+    """A trip's days as 'Tue 30 Mar · Day 5 · Kyoto': with titles (presenters.day_titles: an all-day activity,
+    else the city slept in that night), so the right day is easy to pick."""
+    titles = {}
+
     def label_from_instance(self, day):
-        return f"{day.date:%a %-d %b} · Day {day.number}"
+        title = self.titles.get(day.date, "")
+        return f"{day.date:%a %-d %b} · Day {day.number}" + (f" · {title}" if title else "")
 
 
 class ItemForm(BookingCostMixin, forms.ModelForm):
@@ -230,9 +235,9 @@ class ItemForm(BookingCostMixin, forms.ModelForm):
 
     class Meta:
         model = Item
-        fields = ["day", "title", "block", "start_time", "end_time", "place", "address", "name_local", "address_local", "opening_hours",
-                  "phone", "email", "description",
-                  "links", "people", "status", "private_notes", "is_public"]
+        fields = ["day", "title", "all_day", "block", "start_time", "end_time", "place", "address", "name_local", "address_local",
+                  "opening_hours", "phone", "email", "description",
+                  "links", "people", "status", "private_notes", "visible"]
         widgets = {
             "start_time": TIME, "end_time": TIME,
             "description": forms.Textarea(attrs={"rows": 3}),
@@ -249,8 +254,11 @@ class ItemForm(BookingCostMixin, forms.ModelForm):
     def __init__(self, *args, trip, **kwargs):
         from .booking_costs import cost_shown, default_people, per_person
 
+        from .presenters import day_titles
+
         super().__init__(*args, **kwargs)
         self.fields["day"].queryset = trip.days.select_related("trip")
+        self.fields["day"].titles = day_titles(trip)
         self.default_people = default_people(trip)
         people = self.instance.people or self.default_people
         self.fields["people"].label = "People"
@@ -290,7 +298,7 @@ class LegForm(BookingCostMixin, forms.ModelForm):
         model = Leg
         fields = [
             "mode", "number", "operator", "origin", "destination", "depart_date", "depart_time", "arrive_date",
-            "arrive_time", "seat_class", "status", "booking_ref", "url", "public_note", "notes", "is_public",
+            "arrive_time", "seat_class", "status", "booking_ref", "url", "public_note", "notes", "visible",
         ]
         widgets = {
             "depart_date": DATE, "arrive_date": DATE, "depart_time": TIME, "arrive_time": TIME,
@@ -325,7 +333,7 @@ class StayForm(BookingCostMixin, forms.ModelForm):
         model = Stay
         fields = [
             "label", "kind", "name", "city", "location", "address", "name_local", "address_local", "check_in_date", "check_in_time",
-            "check_out_date", "check_out_time", "status", "booking_ref", "nearest_metro", "url", "phone", "email", "notes", "is_public",
+            "check_out_date", "check_out_time", "status", "booking_ref", "nearest_metro", "url", "phone", "email", "notes", "visible",
         ]
         widgets = {
             "check_in_date": DATE, "check_out_date": DATE, "check_in_time": TIME, "check_out_time": TIME,

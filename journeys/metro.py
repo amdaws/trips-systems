@@ -442,25 +442,25 @@ def for_stays(trip, stays, exact=True):
     stays = list(stays)
     slugs = {(stay.metro or {}).get("network") for stay in stays} - {None}
     networks = {network.slug: network for network in MetroNetwork.objects.filter(slug__in=slugs)}
-    legs = long_legs(trip) if exact else [leg for leg in long_legs(trip) if leg.is_public]
+    legs = long_legs(trip)
     for stay in stays:
         stay.metro_view = _view(stay, networks.get((stay.metro or {}).get("network")), legs, exact) if stay.city else None
     return stays
 
 
-def transfers_by_leg(trip, public_only=False, exact=True):
+def transfers_by_leg(trip, exact=True):
     """For the itinerary: leg id -> {"after": [...], "before": [...]}, the metro or taxi between
-    each stay and the flight, train or boat that brings you there or takes you on (only the
-    public stays, for visitors)."""
+    each stay and the flight, train or boat that brings you there or takes you on (for visitors,
+    exact=False, without the hotel's position)."""
     moves = defaultdict(lambda: {"after": [], "before": []})
     stays = trip.stays.select_related("city", "location")
-    for stay in for_stays(trip, stays.filter(is_public=True) if public_only else stays, exact=exact):
+    for stay in for_stays(trip, stays, exact=exact):
         view = stay.metro_view or {}
         for kind, slot in (("arrival", "after"), ("departure", "before")):
             by_metro, by_taxi = view.get(kind), view.get(f"{kind}_taxi")
             if by_metro or by_taxi:
                 moves[(by_metro or by_taxi)["leg_id"]][slot].append({
-                    "kind": kind, "stay": stay.label, "public": stay.is_public, "station": view.get("station"),
+                    "kind": kind, "stay": stay.label, "station": view.get("station"),
                     "metro": by_metro, "taxi": by_taxi,
                 })
     return dict(moves)
@@ -650,7 +650,7 @@ def _activity_view(item, stays, networks, exact=True):
         return None
     info = item.directions or {}
     stay = stays.get(info.get("stay"))
-    if not exact and not (stay and stay.is_public):
+    if not exact and not stay:
         return None
     if not info or info.get("pending"):
         return {"message": "Working out how to get there…"}

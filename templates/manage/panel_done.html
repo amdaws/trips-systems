@@ -1,0 +1,15 @@
+{% load static %}<!doctype html>
+{# Where a form in the itinerary's day panel goes when it is done (manage_views.panel_done): js/panel-done.js tells the itinerary, which shows the day again; opened on its own, it goes back to the itinerary. #}
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Back to the itinerary</title>
+  <style>html, body { background: transparent; }</style>
+  <script src="{% static 'js/panel-done.js' %}" data-back="{{ back }}" data-day="{{ day }}"></script>
+</head>
+<body>
+  <noscript><p><a href="{{ back }}">Back to the itinerary</a></p></noscript>
+</body>
+</html>

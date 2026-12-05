@@ -97,7 +97,7 @@
   // A stay: the hotel (for the planner, the secret link and the owner), its nearest metro station and MetroMan links.
   function hotelPopup(stay) {
     var html = (stay.city ? placeName(stay.city, stay.city_local) + "<br>" : "") +
-      "<strong>" + esc(stay.name || stay.label) + "</strong>" + (stay.public === false ? ' <small class="muted">(private)</small>' : "");
+      "<strong>" + esc(stay.name || stay.label) + "</strong>";
     if (stay.address) html += "<br><small>" + esc(stay.address) + "</small>";
     html += "<br>" + esc(stay.dates) + (stay.nights ? " · " + stay.nights + (stay.nights === 1 ? " night" : " nights") : "");
     if (stay.weather) html += '<br><small class="muted">' + esc(stay.weather) + "</small>";
@@ -400,6 +400,7 @@
     drawn = true;
     restyle();
     if (view.leg !== null) api.selectLeg(view.leg);
+    else if (view.day !== null) fitTo(dayPoints(view.day));   // a day picked before the map arrived (the itinerary's ?day=N)
   }
 
   var drawn = false;

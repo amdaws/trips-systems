@@ -1,6 +1,6 @@
 {# Metro or taxi between a hotel and the flight, train or boat. Visitors only get these for public stays. #}
 <div class="transfer small">
-  <span class="transfer__label">{% if t.kind == "arrival" %}On to {{ t.stay }}{% else %}From {{ t.stay }}{% endif %}{% if not t.public %} <span class="badge">Private</span>{% endif %}</span>
+  <span class="transfer__label">{% if t.kind == "arrival" %}On to {{ t.stay }}{% else %}From {{ t.stay }}{% endif %}</span>
   {% if t.metro %}
   <span class="cluster">
     <span>Metro {% if t.metro.same %}at {{ t.metro.station }}{% elif t.kind == "arrival" %}{{ t.metro.station }} → {{ t.station.name|default:"hotel" }}{% else %}{{ t.station.name|default:"hotel" }} → {{ t.metro.station }}{% endif %}</span>

@@ -23,7 +23,7 @@
             {% with d=item.directions_view %}{% if d %}
             <span class="activity__hint">{% if d.metro %}Metro {{ d.metro.from }} → {{ d.metro.to }} · {{ d.metro.route.duration }}{% elif d.taxi %}Taxi · about {{ d.taxi.minutes }} min{% elif d.walk %}Walk · about {{ d.walk }}{% else %}{{ d.message }}{% endif %}</span>
             {% endif %}{% endwith %}
-            {% if not item.is_public %}<span class="badge">Private</span>{% endif %}
+            
           </div>
           {% if item.description %}<p class="small">{{ item.description|linebreaksbr }}</p>{% endif %}
           {% if item.place and item.place.kind != "hotel" %}<p class="small muted">{{ item.place.name }}{% if item.place.name_local %} <span class="local" lang="zh">{{ item.place.name_local }}</span>{% endif %}{% if item.address %} · {{ item.address }}{% endif %}</p>{% endif %}

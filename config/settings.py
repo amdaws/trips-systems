@@ -260,6 +260,9 @@ CONTENT_SECURITY_POLICY = {
     "frame-ancestors": [CSP.SELF],
     "report-uri": ["/csp-report/"],
 }
+# Pages may be framed by this site only: the Hub shows apps in a frame on its own front page, and the itinerary
+# opens its add and edit forms inside its day panel (as the CSP's frame-ancestors says too).
+X_FRAME_OPTIONS = "SAMEORIGIN"
 if HUB_MODE:
     # One of the Hub's apps, at HUB_BASE. Gunicorn is given SCRIPT_NAME (deploy/hub), so requests arrive with the base
     # removed from their path; FORCE_SCRIPT_NAME makes addresses built without a request (calendars, emails) include it.
@@ -270,8 +273,6 @@ if HUB_MODE:
     CSRF_COOKIE_NAME, CSRF_COOKIE_PATH = "planner_csrf", HUB_BASE + "/"
     # The Hub's sign-in page (it sends people back via ?next=); the planner's own login form is not used.
     LOGIN_URL = "/auth/"
-    # The Hub shows apps in a frame on its own front page (same site only, as the CSP's frame-ancestors says).
-    X_FRAME_OPTIONS = "SAMEORIGIN"
     CONTENT_SECURITY_POLICY["report-uri"] = [HUB_BASE + "/csp-report/"]
     # Secure cookies need HTTPS. Set DJANGO_SECURE_COOKIES=1 once the Hub has its domain and certificate.
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES")

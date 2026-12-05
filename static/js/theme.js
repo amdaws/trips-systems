@@ -4,10 +4,10 @@
  *   every app at once, keeps the choice with the person's account and says so with a "hubtheme" event. Outside the Hub
  *   the choice is remembered in this browser, and an inline script in the page head puts it back before the page draws.
  * - What that comes to, light or dark, is put on <html data-scheme> (_look_head.html does it first, before the page
- *   draws), which the New look's styles follow.
+ *   draws), which the styles follow.
  * - A "themechange" event lets the maps recolour.
- * Where to choose: the Original look's header has a light/dark button (outside the Hub); the New look's top bar has
- * System, Light and Dark (in the Hub too, where it is the same choice as the Hub's corner menu).
+ * Where to choose: the top bar's System, Light and Dark (in the Hub too, where it is the same choice as the Hub's
+ * corner menu).
  */
 (function () {
   "use strict";
@@ -31,10 +31,7 @@
   }
 
   function paintBrowserBar() {
-    var theme = chosen(), newLook = root.getAttribute("data-look") === "new";
-    metas.forEach(function (meta) {
-      meta.setAttribute("content", newLook ? (isDark() ? "#08080a" : "#f6f3f2") : theme === "auto" ? meta.dataset.auto : theme === "dark" ? "#292929" : "#ffffff");
-    });
+    metas.forEach(function (meta) { meta.setAttribute("content", isDark() ? "#08080a" : "#f6f3f2"); });
   }
 
   function markChoice() {

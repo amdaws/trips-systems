@@ -1,20 +1,36 @@
 {% extends "manage/base.html" %}
+{% load n_look %}
+{% comment %} Budget: what's spent against the estimate as figures and a meter, who paid as a split bar, then each category
+   with its own meter and its lines as a ledger. Tick several to set who paid (js/manage.js: data-bulk-*). {% endcomment %}
 
 {% block page_title %}Budget · {{ trip.title }}{% endblock %}
 
 {% block manage_content %}
-<div class="toolbar">
-  <h2>Budget</h2>
-  <a class="btn btn--primary" href="{% url 'manage:budget_create' trip.pk %}">Add an item</a>
-</div>
+<header class="n-hero">
+  <div>
+    <p class="n-label">Budget · AUD</p>
+    <h1 class="n-hero__title">Money</h1>
+  </div>
+  <div class="n-actions"><a class="btn btn--primary" href="{% url 'manage:budget_create' trip.pk %}"><i class="n-i n-i--plus" aria-hidden="true"></i>Add an item</a></div>
+</header>
 
-<div class="grid kpis">
-  <div class="card kpi stack"><span class="small muted">Estimated (AUD)</span><strong>${{ totals.estimate|floatformat:"2g" }}</strong><span class="small muted">Paid so far{% if totals.planned %}, plus ${{ totals.planned|floatformat:"2g" }} estimated for planned items (and booked ones whose cost isn't recorded){% endif %}{% if totals.per_person_estimate is not None %} · ${{ totals.per_person_estimate|floatformat:"2g" }} per person{% endif %}</span></div>
-  <div class="card kpi stack"><span class="small muted">Spent (AUD)</span><strong>${{ totals.actual|floatformat:"2g" }}</strong>{% if totals.per_person is not None %}<span class="small muted">${{ totals.per_person|floatformat:"2g" }} per person</span>{% endif %}</div>
-  <div class="card kpi stack"><span class="small muted">Paid by</span>{% for traveller, amount in totals.paid_by %}<span><strong style="display:inline;font-size:var(--step-0)">{{ traveller.initials }}</strong> ${{ amount|floatformat:"2g" }}</span>{% empty %}<span class="muted small">Add travellers in Settings</span>{% endfor %}</div>
-</div>
-
-<p class="small muted">The estimate is everything paid so far plus the estimated cost of each stay, transport and activity that's still planned (its Cost, on its own form). Once it's booked, what it cost counts instead.</p>
+<section class="n-money n-panel" aria-label="Spent and estimated" data-light>
+  <div class="n-money__figs">
+    <div><span class="n-label">Spent</span><span class="n-money__big n-live">${{ totals.actual|floatformat:"0g" }}</span>{% if totals.per_person is not None %}<span class="n-dim n-num small">${{ totals.per_person|floatformat:"2g" }} each</span>{% endif %}</div>
+    <div><span class="n-label">Estimated</span><span class="n-money__big">${{ totals.estimate|floatformat:"0g" }}</span>{% if totals.per_person_estimate is not None %}<span class="n-dim n-num small">${{ totals.per_person_estimate|floatformat:"2g" }} each</span>{% endif %}</div>
+    <div><span class="n-label">Still to pay</span><span class="n-money__big n-dim">${{ totals.planned|default:0|floatformat:"0g" }}</span><span class="n-dim small">estimated, for what's still planned</span></div>
+  </div>
+  <div class="n-meter n-money__meter" aria-hidden="true"><span style="inline-size: {{ totals.actual|percent:totals.estimate }}%"></span></div>
+  <p class="n-dim small">The estimate is everything paid so far plus the estimated cost of each stay, transport and activity that's still planned (its Cost, on its own form). Once it's booked, what it cost counts instead.</p>
+  {% if totals.paid_by %}
+  <div class="n-split">
+    <span class="n-label">Paid by</span>
+    <div class="n-split__bar" role="list">
+      {% for traveller, amount in totals.paid_by %}<span class="n-split__part" role="listitem" style="flex-grow: {{ amount|floatformat:0 }}"><strong>{{ traveller.initials }}</strong> <span class="n-num">${{ amount|floatformat:"2g" }}</span></span>{% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="n-dim small">Add travellers in Settings to see who paid what.</p>{% endif %}
+</section>
 
 {% if totals.missing_rates %}<p class="alert alert--warning">{{ totals.missing_rates|length }} item(s) are waiting for an exchange rate. Use "Update rates now" below.</p>{% endif %}
 
@@ -38,39 +54,45 @@
 </form>
 {% endif %}
 
-<div class="table-wrap">
-  <table class="table">
-    <thead><tr><th class="bulk-cell"><span class="visually-hidden">Select</span></th><th>Item</th><th>Status</th><th class="num">Estimate</th><th class="num">Cost</th><th>Paid by</th><th></th></tr></thead>
-    {% for group in totals.categories %}
-    <tbody>
-      <tr><th colspan="7">{{ group.label }} <span class="muted" style="font-weight:400">· est. ${{ group.estimate|floatformat:"2g" }} · spent ${{ group.actual|floatformat:"2g" }}</span></th></tr>
-      {% for item in group.items %}
-      <tr data-bulk-row>
-        <td class="bulk-cell"><input type="checkbox" class="bulk-check" form="bulk-form" name="lines" value="{{ item.pk }}" data-bulk-item aria-label="Select {{ item.description }}"></td>
-        <td>{{ item.description }}{% if item.stay %}<br><span class="small muted">{{ item.stay }}</span>{% endif %}{% if item.leg %}<br><span class="small muted">{{ item.leg }}</span>{% endif %}{% if item.item %}<br><span class="small muted">{{ item.item }}</span>{% endif %}</td>
-        <td>{% if item.plan %}{% include "manage/_status_badge.html" with plan=item.plan %}{% endif %}</td>
-        <td class="num">{% if item.is_planned_estimate %}{% if item.estimate_currency != "AUD" %}{{ item.estimate|floatformat:"2g" }} {{ item.estimate_currency }}<br><span class="small muted">{% endif %}${{ item.estimate_aud|floatformat:"2g"|default:"?" }}{% if item.estimate_currency != "AUD" %}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
-        <td class="num">{% if item.actual is not None %}{% if item.actual_currency != "AUD" %}{{ item.actual|floatformat:"2g" }} {{ item.actual_currency }}<br><span class="small muted">{% endif %}${{ item.actual_aud|floatformat:"2g"|default:"?" }}{% if item.actual_currency != "AUD" %}</span>{% endif %}{% elif item.cost_unrecorded %}<span class="small" title="Booked, but what it cost isn't recorded: its estimate is counted until it is">not recorded</span>{% else %}—{% endif %}</td>
-        <td>{{ item.paid_by.initials|default:"" }}</td>
-        <td class="num"><a class="btn btn--small" href="{% url 'manage:budget_edit' trip.pk item.pk %}">Edit</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
+{% for group in totals.categories %}
+<section class="n-ledger" aria-label="{{ group.label }}">
+  <header class="n-ledger__head">
+    <h2 class="n-ledger__title">{{ group.label }}</h2>
+    <span class="n-num"><span class="n-live">${{ group.actual|floatformat:"0g" }}</span> <span class="n-dim">/ ${{ group.estimate|floatformat:"0g" }}</span></span>
+    <span class="n-meter" aria-hidden="true"><span style="inline-size: {{ group.actual|percent:group.estimate }}%"></span></span>
+  </header>
+  <ol class="n-ledger__lines" role="list">
+    {% for item in group.items %}
+    <li class="n-line" data-bulk-row>
+      <input type="checkbox" class="bulk-check" form="bulk-form" name="lines" value="{{ item.pk }}" data-bulk-item aria-label="Select {{ item.description }}">
+      <span class="n-line__what">{{ item.description }}{% if item.stay %}<span class="n-dim small">{{ item.stay }}</span>{% endif %}{% if item.leg %}<span class="n-dim small">{{ item.leg }}</span>{% endif %}{% if item.item %}<span class="n-dim small">{{ item.item }}</span>{% endif %}</span>
+      <span class="n-line__state">{% if item.plan %}{% include "manage/_status_badge.html" with plan=item.plan %}{% endif %}</span>
+      <span class="n-line__est n-num">{% if item.is_planned_estimate %}{% if item.estimate_currency != "AUD" %}<span class="n-dim">{{ item.estimate|floatformat:"2g" }} {{ item.estimate_currency }}</span> {% endif %}${{ item.estimate_aud|floatformat:"2g"|default:"?" }}<span class="n-line__tag">est</span>{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-line__cost n-num">{% if item.actual is not None %}{% if item.actual_currency != "AUD" %}<span class="n-dim">{{ item.actual|floatformat:"2g" }} {{ item.actual_currency }}</span> {% endif %}${{ item.actual_aud|floatformat:"2g"|default:"?" }}{% elif item.cost_unrecorded %}<span class="small n-dim" title="Booked, but what it cost isn't recorded: its estimate is counted until it is">not recorded</span>{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-line__who">{% if item.paid_by %}<span class="n-who">{{ item.paid_by.initials }}</span>{% endif %}</span>
+      <a class="btn btn--small btn--subtle" href="{% url 'manage:budget_edit' trip.pk item.pk %}" aria-label="Edit {{ item.description }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+    </li>
     {% endfor %}
-    <tfoot><tr><td></td><td>Total (AUD)</td><td></td><td class="num">${{ totals.estimate|floatformat:"2g" }}<br><span class="small muted">estimated</span></td><td class="num">${{ totals.actual|floatformat:"2g" }}<br><span class="small muted">spent</span></td><td colspan="2"></td></tr></tfoot>
-  </table>
-</div>
+  </ol>
+</section>
+{% empty %}
+<div class="n-empty"><i class="n-i n-i--wallet" aria-hidden="true"></i><p>Nothing in the budget yet. Costs on stays, transport and activities appear here by themselves.</p></div>
+{% endfor %}
 
-<section class="card card--flat stack" style="--stack: var(--space-xs)">
-  <div class="toolbar">
-    <h3>Exchange rates</h3>
-    <form method="post" action="{% url 'manage:refresh_rates' trip.pk %}">{% csrf_token %}<button class="btn btn--small" type="submit">Update rates now</button></form>
+{% if totals.categories %}
+<p class="n-total"><span class="n-label">Total · AUD</span><span class="n-num"><span class="n-live">${{ totals.actual|floatformat:"2g" }}</span> spent</span><span class="n-num n-dim">${{ totals.estimate|floatformat:"2g" }} estimated</span></p>
+{% endif %}
+
+<section class="n-panel n-rates">
+  <div class="n-row" style="justify-content: space-between">
+    <h2 class="n-label">Exchange rates</h2>
+    <form method="post" action="{% url 'manage:refresh_rates' trip.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn--small" type="submit">Update rates now</button></form>
   </div>
   {% if rates %}
-  <p class="small">1 AUD = {% for rate in rates %}{{ rate.per_aud|floatformat:"4" }} {{ rate.currency }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
-  <p class="small muted">Rates from {{ rates_date|date:"j M Y" }}. Amounts convert at the rate on the date paid (or the latest rate). <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates by Exchange Rate API</a>.</p>
+  <ul class="n-rates__list" role="list">{% for rate in rates %}<li><span class="n-num">{{ rate.per_aud|floatformat:"4" }}</span> <span class="n-dim">{{ rate.currency }}</span></li>{% endfor %}</ul>
+  <p class="small n-dim">Per AUD, from {{ rates_date|date:"j M Y" }}. Amounts convert at the rate on the date paid (or the latest rate). <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates by Exchange Rate API</a>.</p>
   {% else %}
-  <p class="small muted">No rates yet; they update automatically once a day.</p>
+  <p class="small n-dim">No rates yet; they update automatically once a day.</p>
   {% endif %}
 </section>
 {% endblock %}

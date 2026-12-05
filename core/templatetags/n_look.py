@@ -1,4 +1,4 @@
-"""Small helpers for the New look's own page layouts (templates/new/, core/looks.py)."""
+"""Small helpers for the planner's page layouts."""
 
 from datetime import date
 

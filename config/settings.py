@@ -81,8 +81,6 @@ MIDDLEWARE = [
     # In the Hub: who the person is comes from the Hub, not from the planner's own login (does nothing otherwise).
     "core.hub.HubIdentityMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
-    # Which look (Original or New) this request is drawn in: the switch's cookie (core/looks.py).
-    "core.looks.LookMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "core.cfaccess.CloudflareAccessMiddleware",
@@ -101,13 +99,8 @@ TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,   # cached when not DEBUG, as Django does by default
         "OPTIONS": {
-            # The New look's own page layouts first (templates/new/, for New-look requests only: core/looks.py), then the
-            # usual places (cached when not DEBUG, as Django does by default).
-            "loaders": ["core.looks.NewLookLoader"] + (
-                ["django.template.loaders.filesystem.Loader", "django.template.loaders.app_directories.Loader"] if DEBUG else
-                [("django.template.loaders.cached.Loader", ["django.template.loaders.filesystem.Loader", "django.template.loaders.app_directories.Loader"])]
-            ),
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
@@ -115,7 +108,6 @@ TEMPLATES = [
                 "django.template.context_processors.csp",
                 "core.context_processors.site",
                 "core.hub.context",
-                "core.looks.context",
             ],
         },
     },

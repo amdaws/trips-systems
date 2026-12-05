@@ -121,7 +121,7 @@ class TripCheckRuleTests(PlannerCase):
     def test_the_page(self):
         page = self.page("check")
         self.assertIn("Nowhere to stay on the night of Sat 2 Jan.", page)
-        self.assertIn('aria-current="page">Check</a>', page)
+        self.assertRegex(page, r'aria-current="page"><i class="n-i n-i--pulse" aria-hidden="true"></i>Check</a>')
 
 
 @KEY

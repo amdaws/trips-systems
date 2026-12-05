@@ -8,8 +8,8 @@
  * While a flight is in the air, the plane is shown where adsb.lol last heard it, with the
  * path flown so far (or an estimated position when it's out of receiver range).
  *
- * In the New look a pulse of white light runs along every route, from where it starts to where it ends, every few
- * seconds, as on Travelog's globe (Aaron, 5 Dec 2026). The Original look has none.
+ * A pulse of white light runs along every route, from where it starts to where it ends, every few
+ * seconds, as on Travelog's globe (Aaron, 5 Dec 2026).
  *
  * window.tripMap lets the trip page drive the map: select a journey, open a day,
  * filter by transport type, or fade everything but one day. A click on a line
@@ -161,14 +161,13 @@
 
   var animLayer = L.layerGroup().addTo(map);
 
-  // The light pulse (New look only): a short comet of light, brightest at its head, runs along each route in the
+  // The light pulse: a short comet of light, brightest at its head, runs along each route in the
   // direction of travel, all routes together, every 9 seconds. Each pulse is three strokes over the route (tail to
   // head), each a single dash whose path is measured as 1 (pathLength), so a pulse takes the same time on a short train
   // ride as on a long flight. It never takes a click, follows the picked journey and filters like its route, rests while
   // the page is hidden, and is left out for anyone whose device asks for less motion. By night it is white; by day,
-  // when white would vanish into the pale map, it is the New look's red.
-  var PULSE = document.documentElement.getAttribute("data-look") === "new" &&
-    !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // when white would vanish into the pale map, it is the site's red.
+  var PULSE = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var PULSE_PARTS = [{ length: 0.16, opacity: 0.22 }, { length: 0.09, opacity: 0.5 }, { length: 0.035, opacity: 0.95 }];
   var PULSE_MS = 9000;   // about 7 s along a route, then a short rest (5200 until Aaron asked for it slower, 5 Dec 2026)
   var pulsesById = {};
@@ -185,8 +184,22 @@
       return stroke;
     });
   }
-  var pulseLast = 0;
+  // It runs for a minute after the page opens, and again whenever the map is touched, then rests (5 Dec 2026: running
+  // for as long as a tab stayed open, it kept the whole page redrawing).
+  var PULSE_AWAKE_MS = 60000;
+  var pulseLast = 0, pulseUntil = 0, pulseRunning = false;
+  function wakePulse() {
+    if (!PULSE) return;
+    pulseUntil = performance.now() + PULSE_AWAKE_MS;
+    if (!pulseRunning) { pulseRunning = true; window.requestAnimationFrame(pulseTick); }
+  }
+  function restPulses() {   // each comet past the end of its route: nothing shows
+    Object.keys(pulsesById).forEach(function (id) {
+      pulsesById[id].forEach(function (stroke) { if (stroke._path) stroke._path.setAttribute("stroke-dashoffset", String(stroke.part.length - 1.2)); });
+    });
+  }
   function pulseTick(now) {
+    if (now > pulseUntil) { pulseRunning = false; restPulses(); return; }
     window.requestAnimationFrame(pulseTick);
     if (document.hidden || now - pulseLast < 40) return;   // about 25 frames a second is smooth enough, and light on a phone
     pulseLast = now;
@@ -237,6 +250,7 @@
   }
 
   function highlightDay(day, fromPlan) {
+    wakePulse();
     view.day = String(day);
     view.leg = null;
     restyle();
@@ -706,7 +720,9 @@
     .then(function (response) { return response.json(); })
     .then(function (data) {
       draw(data);
-      if (PULSE) window.requestAnimationFrame(pulseTick);
+      wakePulse();
+      ["pointerdown", "wheel", "touchstart", "keydown"].forEach(function (name) { el.addEventListener(name, wakePulse, { passive: true }); });
+      map.on("movestart zoomstart", wakePulse);
       if (el.dataset.live) fetchLive();
     })
     .catch(function () { el.textContent = "The map couldn't be loaded. Please refresh the page."; });

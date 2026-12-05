@@ -1,5 +1,5 @@
 /*
- * Moving plans within a day, in the itinerary's day panel (templates/new/manage/_day_plan.html). Each activity, and the
+ * Moving plans within a day, in the itinerary's day panel (templates/manage/_day_plan.html). Each activity, and the
  * hotel you arrive at, has a grip: pick it up (press and drag, with a mouse, a finger or a pen), the others make room as
  * it passes, and it settles where it is let go. With the keyboard: Space picks it up, the arrow keys move it, Space
  * drops it, Escape puts it back. Journeys have no grip: they keep their booked times.

@@ -102,14 +102,6 @@ class ActivityTests(TestCase):
         self.assertIn("Metro Tsim Sha Tsui → Austin", page)
         self.assertIn("https://www.metroman.cn/en/maps/hongkong?from=tsim-sha-tsui&amp;to=austin", page)  # no map on this page
 
-    def test_itinerary_animates_instead_of_linking(self):
-        self.run_job()
-        page = self.client.get(reverse("manage:trip", args=[self.trip.pk])).content.decode()
-        self.assertIn("data-animate-route=", page)
-        self.assertNotIn(">Metro map</a>", page)  # replaced by "Show route" where there's a map
-        train = Leg.objects.get(number="G388")
-        self.assertIn(f'data-animate-leg="{train.pk}"', page)
-
     def test_taxi_when_there_is_no_metro(self):
         far = place("Wong Tai Sin Temple", Place.Kind.ATTRACTION, 22.3420, 114.1940, country="HK", tz="Asia/Hong_Kong")
         self.item.place = far  # beyond walking distance of any station in the test network
@@ -151,7 +143,6 @@ class ActivityTests(TestCase):
         """Visible or hidden (5 Dec 2026): hidden takes a plan off the planner's itinerary only. It stays on its own
         page, and visitors see every plan of a trip they can open (who can is the trip's own setting)."""
         self.run_job()
-        self.client.cookies["planner_look"] = "new"
         planner = reverse("manage:trip", args=[self.trip.pk])
         self.assertContains(self.client.get(planner), "Kowloon Park")  # visible: under its day
         self.client.post(reverse("manage:item_toggle", args=[self.trip.pk, self.item.pk]))  # hide it

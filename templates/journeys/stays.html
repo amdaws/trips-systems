@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% load static %}
+{% comment %} A trip's stays page: the trip's map is the page, with a drawer of the stays floating over it; picking a card shows
+   its city on the map (js/trip-map.js, data-map-focus). {% endcomment %}
 
 {% block title %}Stays · {{ trip.title }} · {{ site.name }}{% endblock %}
 {% block description %}Where {{ trip.title }} stays each night.{% endblock %}
-{% block extra_head %}{% if unlisted %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
-{% block header_width %}container--app{% endblock %}
-{% block footer_width %}container--app{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% if unlisted %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+{% block body_class %}n-mapped{% endblock %}
+{% block bar %}{% include "journeys/_trip_header.html" %}{% endblock %}
 
 {% block content %}
-{% include "journeys/_trip_header.html" %}
-<div class="container container--app page-body">
+<div class="n-trip">
+  <div class="n-stage">
+    <div id="trip-map" class="map" data-src="{{ urls.map }}" data-style-corner="topright" role="region" aria-label="Map of the route"></div>
+  </div>
+  <aside class="n-drawer" aria-label="the stays" data-map-overlay data-light>
+    <header class="n-drawer__head">
+      <h1 class="n-drawer__title">Stays</h1>
+      {% include "n/glance.html" %}
+    </header>
+    <div class="n-drawer__body">
   <p class="page-intro">Where the trip stays each night, with the weather, what's planned, and the metro or a taxi to and from the trains and flights.{% if not full %} Stays show the city and dates rather than the hotel.{% endif %}</p>
   <ol class="card-grid">
     {% for stay in stays %}
-    <li class="stay-card" id="stay-{{ stay.pk }}">
+    <li class="stay-card" id="stay-{{ stay.pk }}"{% if stay.city %} data-map-focus="{{ stay.city.lat|stringformat:'.5f' }},{{ stay.city.lon|stringformat:'.5f' }}"{% endif %} data-light>
       <div class="stay-card__head">
         <div>
           <h2 class="stay-card__title">{{ stay.label }}{% if stay.city and stay.city.name not in stay.label %} <span class="muted">· {{ stay.city.name }}</span>{% endif %}{% if stay.city.name_local %} <span class="local" lang="zh">{{ stay.city.name_local }}</span>{% endif %}</h2>
@@ -56,9 +66,17 @@
     <li class="stay-card"><p class="muted">No stays to show yet.</p></li>
     {% endfor %}
   </ol>
+    </div>
+  </aside>
+  <div class="n-dock" data-map-overlay>{% include "journeys/_legend.html" %}</div>
 </div>
 {% endblock %}
 
 {% block footer_extra %}<p>Metro routes: <a href="https://www.metroman.cn/en/maps">MetroMan</a> · Station positions © OpenStreetMap contributors{% if timetable_credits %} · Timetables: {{ timetable_credits }} (CC BY 4.0){% endif %} · Taxi times: OSRM</p>{% endblock %}
 
-{% block scripts %}<script src="{% static 'js/trip-page.js' %}"></script>{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-style.js' %}" data-maplibre="{% static 'vendor/maplibre/maplibre-gl.js' %}" data-plugin="{% static 'vendor/maplibre/leaflet-maplibre-gl.js' %}" data-css="{% static 'vendor/maplibre/maplibre-gl.css' %}"></script>
+<script src="{% static 'js/trip-map.js' %}"></script>
+<script src="{% static 'js/trip-page.js' %}"></script>
+{% endblock %}

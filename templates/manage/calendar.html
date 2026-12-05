@@ -1,15 +1,30 @@
 {% extends "manage/base.html" %}
-{% comment %} A trip's Calendar in the planner, Original look (manage_views.calendar): each month of the trip, a dot on each date
-   for each kind of plan visible on the itinerary that day, then the dates with plans; a date with nothing planned goes
-   to its own page. {% endcomment %}
+{% load static %}
+{% comment %} A trip's Calendar in the planner (manage_views.calendar): each month of the trip as a grid, a dot on each
+   date for each kind of plan visible on the itinerary that day. Pressing a date opens its day panel here, as on the
+   itinerary (manage/_day_panel.html, js/itinerary.js): its plans in order, Edit, Add and moving plans; a form done, the
+   Calendar comes back with that day open (?day=N). {% endcomment %}
 
 {% block page_title %}Calendar · {{ trip.title }}{% endblock %}
+{% block page_class %}n-page--cal{% endblock %}
 
 {% block manage_content %}
-<div class="toolbar">
-  <h2>Calendar</h2>
-</div>
-<p class="muted">Each date of the trip with a dot for each kind of plan on it. Press a date for its plans.</p>
-{% include "journeys/_calendar_months.html" with day_pages=True %}
-{% include "journeys/_calendar_agenda.html" with day_pages=True days=itinerary %}
+<header class="n-hero">
+  <div>
+    <p class="n-label">Calendar</p>
+    <h1 class="n-hero__title">Day by day</h1>
+    <p class="n-dim">Each date of the trip with a dot for each kind of plan on it. Press a date for its plans.</p>
+  </div>
+</header>
+{% include "journeys/_calendar_months.html" %}
+{% endblock %}
+
+{% block content %}
+{{ block.super }}
+{% include "manage/_day_panel.html" with panel_class="n-dayp--cal" %}
+{% endblock %}
+
+{% block manage_scripts %}
+<script src="{% static 'js/itinerary.js' %}"></script>
+<script src="{% static 'js/day-moves.js' %}"></script>
 {% endblock %}

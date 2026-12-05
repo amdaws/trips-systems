@@ -1,35 +1,57 @@
 {% extends "manage/base.html" %}
+{% load n_look %}
+{# Your trips: the next departure as a countdown, then each trip as a boarding pass, upcoming first. #}
+
+{% block page_class %}n-trips{% endblock %}
 
 {% block manage_content %}
-<div class="toolbar">
-  <div class="stack" style="--stack: .2rem">
-    <p class="eyebrow">Planner</p>
-    <h1 style="font-size: var(--step-3)">Your trips</h1>
+<header class="n-hero">
+  <div>
+    <p class="n-label">Planner</p>
+    <h1 class="n-hero__title">Your trips</h1>
   </div>
-  <div class="btn-row">
+  <div class="n-actions">
     <a class="btn btn--subtle" href="{% url 'core:changelog' %}">What's new</a>
-    <a class="btn" href="{% url 'manage:imports' %}">Bookings inbox{% if inbox_count %} <span class="badge badge--blue">{{ inbox_count }} new</span>{% endif %}</a>
-    <a class="btn btn--primary" href="{% url 'manage:trip_create' %}">New trip</a>
+    <a class="btn" href="{% url 'manage:imports' %}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Bookings inbox{% if inbox_count %} <span class="n-count">{{ inbox_count }}</span>{% endif %}</a>
+    <a class="btn btn--primary" href="{% url 'manage:trip_create' %}"><i class="n-i n-i--plus" aria-hidden="true"></i>New trip</a>
   </div>
-</div>
+</header>
 
-<div class="grid">
-  {% for trip in trips %}
-  <a class="card trip-card stack" href="{{ trip.get_manage_url }}">
-    <p class="cluster small">
-      <span class="badge {% if trip.visibility == 'public' %}badge--green{% elif trip.visibility == 'unlisted' %}badge--blue{% endif %}">{{ trip.visibility_short }}</span>
-      <span class="muted">{{ trip.start_date|date:"j M Y" }} – {{ trip.end_date|date:"j M Y" }}</span>
-    </p>
-    <h2>{{ trip.title }}</h2>
-    <p class="small muted">{{ trip.duration_days }} days · {{ trip.n_legs }} transport leg{{ trip.n_legs|pluralize }}</p>
-    {% if trip.planning_with %}<p class="small muted">With {{ trip.planning_with|join:", " }}</p>{% endif %}
-  </a>
-  {% empty %}
-  <div class="card card--flat stack">
-    <h2>No trips yet</h2>
-    <p class="muted">Start one with "New trip".</p>
-  </div>
-  {% endfor %}
-</div>
+{% with next=trips|soonest %}{% if next %}{% with days=next.start_date|days_until %}
+<a class="n-next" href="{{ next.get_manage_url }}" data-light>
+  <span class="n-next__count">
+    {% if days > 0 %}<span class="n-figure">{{ days }}</span><span class="n-label">day{{ days|pluralize }} to go</span>
+    {% else %}<span class="n-figure">{{ next.start_date|days_until|stringformat:"d"|cut:"-"|add:"1" }}</span><span class="n-label">day of {{ next.duration_days }}: under way</span>{% endif %}
+  </span>
+  <span class="n-next__trip">
+    <span class="n-label">Next departure</span>
+    <span class="n-next__title">{{ next.title }}</span>
+    <span class="n-mono n-dim">{{ next.start_date|date:"D j M Y" }} → {{ next.end_date|date:"D j M Y" }}</span>
+  </span>
+  <span class="n-next__go" aria-hidden="true"><i class="n-i n-i--arrow"></i></span>
+</a>
+{% endwith %}{% endif %}{% endwith %}
 
+{% with ahead=trips|upcoming behind=trips|past %}
+{% if ahead %}
+<section class="n-group" aria-labelledby="ahead">
+  <h2 class="n-rule" id="ahead"><span>Coming up</span><span class="n-mono">{{ ahead|length }}</span></h2>
+  <ol class="n-passes" role="list">{% for trip in ahead %}{% include "n/pass.html" %}{% endfor %}</ol>
+</section>
+{% endif %}
+{% if behind %}
+<section class="n-group" aria-labelledby="behind">
+  <h2 class="n-rule" id="behind"><span>Been</span><span class="n-mono">{{ behind|length }}</span></h2>
+  <ol class="n-passes" role="list">{% for trip in behind %}{% include "n/pass.html" with done=True %}{% endfor %}</ol>
+</section>
+{% endif %}
+{% if not trips %}
+<div class="n-empty" data-light>
+  <i class="n-i n-i--route" aria-hidden="true"></i>
+  <h2>No trips yet</h2>
+  <p class="n-dim">Start one with New trip: its days, transport, stays and budget all hang off it.</p>
+  <a class="btn btn--primary" href="{% url 'manage:trip_create' %}">New trip</a>
+</div>
+{% endif %}
+{% endwith %}
 {% endblock %}

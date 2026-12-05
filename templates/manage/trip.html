@@ -1,40 +1,65 @@
 {% extends "manage/base.html" %}
-{% load static %}
+{% load static n_look %}
+{% comment %} A trip in the planner: the route map is the page, and a drawer floats over it with the trip's figures and
+   its itinerary, one short row a day (presenters.planner_days: date, title, journeys, where you sleep, the first three
+   activities). Pressing a day lights it on the map (js/trip-map.js: .day[data-day], data-show-day) and opens the day panel
+   (js/itinerary.js): everything visible that day in order, each with Edit, and Add (transport, an activity or a stay). Their
+   forms open in the panel itself (?panel=1); saved, the page comes back with that day open (?day=N, manage:panel_done).
+   Only what is visible on the itinerary is here; hidden plans stay on their own pages. {% endcomment %}
 
 {% block page_title %}{{ trip.title }}{% endblock %}
+{% block body_class %}n-mapped{% endblock %}
 {% block manage_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
+{% block page_class %}n-page--map{% endblock %}
 
 {% block manage_content %}
-<div class="grid kpis">
-  <div class="card kpi stack"><span class="small muted">Overnight stops</span><strong>{{ summary.cities }}</strong></div>
-  <div class="card kpi stack"><span class="small muted">Flights / trains</span><strong>{{ summary.flights }} / {{ summary.trains }}</strong></div>
-  <div class="card kpi stack"><span class="small muted">Spent so far (AUD)</span><strong>${{ budget.actual|floatformat:"0g" }}</strong><span class="small muted">of ${{ budget.estimate|floatformat:"0g" }} estimated</span></div>
-  <div class="card kpi stack"><span class="small muted">Per person (AUD)</span><strong>{% if budget.per_person is not None %}${{ budget.per_person|floatformat:"0g" }}{% else %}—{% endif %}</strong><span class="small muted">{{ budget.travellers|length }} traveller{{ budget.travellers|length|pluralize }}</span></div>
+<div class="n-stage">
+  <div id="trip-map" class="map" data-src="{% url 'manage:trip_map' trip.pk %}" data-style-corner="topright"></div>
 </div>
 
-{% if pending_routes %}<p class="alert alert--warning">{{ pending_routes }} route{{ pending_routes|pluralize }} {{ pending_routes|pluralize:"is,are" }} being traced along the track or road. They'll appear within a few minutes; until then they're drawn as dashed straight lines.</p>{% endif %}
+<aside class="n-drawer" aria-label="{{ trip.title }}: the itinerary" data-map-overlay data-light>
+  <section class="n-figures" aria-label="The trip in figures">
+    <div class="n-figures__lead">
+      <span class="n-figure">{{ summary.cities }}</span>
+      <span><span class="n-label">Overnight stops</span><span class="n-dim small">over {{ trip.duration_days }} days</span></span>
+    </div>
+    <dl class="n-figures__grid">
+      <div><dt><span class="mode mode--flight">Flights</span></dt><dd>{{ summary.flights }}</dd></div>
+      <div><dt><span class="mode mode--train">Trains</span></dt><dd>{{ summary.trains }}</dd></div>
+      <div><dt class="n-label">Per person</dt><dd>{% if budget.per_person is not None %}${{ budget.per_person|floatformat:"0g" }}{% else %}—{% endif %}</dd></div>
+      <div><dt class="n-label">Travellers</dt><dd>{{ budget.travellers|length }}</dd></div>
+    </dl>
+    <a class="n-spend" href="{% url 'manage:budget' trip.pk %}">
+      <span class="n-spend__row"><span class="n-label">Spent</span><span class="n-spend__amount">${{ budget.actual|floatformat:"0g" }}</span><span class="n-dim n-num small">of ${{ budget.estimate|floatformat:"0g" }}</span></span>
+      <span class="n-meter" aria-hidden="true"><span style="inline-size: {{ budget.actual|percent:budget.estimate }}%"></span></span>
+    </a>
+  </section>
 
-<div class="toolbar">
-  <h2>Itinerary</h2>
-  <div class="btn-row">
-    <a class="btn btn--small" href="{% url 'manage:item_create' trip.pk %}">Add activity</a>
-    <a class="btn btn--small btn--primary" href="{% url 'manage:leg_create' trip.pk %}?next={{ request.path|urlencode }}">Add transport</a>
+  {% if pending_routes %}<p class="alert alert--warning">{{ pending_routes }} route{{ pending_routes|pluralize }} {{ pending_routes|pluralize:"is,are" }} being traced along the track or road. They'll appear within a few minutes; until then they're drawn as dashed straight lines.</p>{% endif %}
+
+  <div class="n-drawer__bar">
+    <h2 class="n-label">Itinerary</h2>
+    <span class="n-dim small">Press a day for its plan</span>
   </div>
-</div>
 
-<div class="trip-layout" style="padding-block-end: 0">
-  <section class="trip-layout__map stack" aria-label="Route map">
-    <div id="trip-map" class="map" data-src="{% url 'manage:trip_map' trip.pk %}"></div>
-    {% include "journeys/_legend.html" %}
-  </section>
-  <section class="trip-layout__plan">
-    {% include "journeys/_timeline.html" with private=True show_map_buttons=True %}
-  </section>
-</div>
+  <ol class="n-itin" aria-label="Day by day">
+    {% for d in itinerary %}
+    {% include "manage/_itin_row.html" %}
+    {% empty %}
+    <li class="n-dim small">This trip has no days yet: set its dates in <a href="{% url 'manage:trip_settings' trip.pk %}">Settings</a>.</li>
+    {% endfor %}
+  </ol>
+</aside>
+
+<div class="n-dock" data-map-overlay>{% include "journeys/_legend.html" %}</div>
+
+{% url 'manage:trip' trip.pk as panel_url %}{% include "manage/_day_panel.html" with panel_class="" %}
 {% endblock %}
 
 {% block manage_scripts %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
 <script src="{% static 'js/map-style.js' %}" data-maplibre="{% static 'vendor/maplibre/maplibre-gl.js' %}" data-plugin="{% static 'vendor/maplibre/leaflet-maplibre-gl.js' %}" data-css="{% static 'vendor/maplibre/maplibre-gl.css' %}"></script>
 <script src="{% static 'js/trip-map.js' %}"></script>
+<script src="{% static 'js/itinerary.js' %}"></script>
+<script src="{% static 'js/day-moves.js' %}"></script>
 {% endblock %}

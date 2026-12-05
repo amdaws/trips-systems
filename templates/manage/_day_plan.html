@@ -1,4 +1,4 @@
-{% comment %} One day in the itinerary's day panel (templates/new/manage/trip.html; drawn again by manage_views.day_move after a
+{% comment %} One day in the itinerary's day panel (templates/manage/trip.html; drawn again by manage_views.day_move after a
    move). At the top its stays: the hotel you leave (check-out time), the one you arrive at (check-in time, and the way there
    by metro), or the one you're staying in. Then all-day activities, then the day by time. Activities and the hotel you arrive
    at have a grip to pick them up and drop them elsewhere in the day (js/day-moves.js, day_moves.py); journeys keep their
@@ -85,6 +85,7 @@
         <p class="n-ev__title">{{ leg.origin.city_name }} → {{ leg.destination.city_name }}</p>
         <p class="n-ev__meta">{{ leg.mode_label }}{% if leg.number %} · {{ leg.number }}{% endif %}{% if leg.operator %} · {{ leg.operator }}{% endif %}{% if leg.shown_arrive %} · arrives {{ leg.shown_arrive }}{% if leg.shown_next_day %} the next day{% endif %}{% endif %}</p>
         <p class="n-ev__meta">{{ leg.origin.name }} → {{ leg.destination.name }}</p>
+        {% if leg.notes %}<p class="n-ev__meta n-ev__desc">{{ leg.notes|truncatechars:200 }}</p>{% endif %}
         <p class="n-ev__badges">{% include "manage/_status_badge.html" with plan=leg %}{% if leg.seat_class %}<span class="badge">{{ leg.seat_class }}</span>{% endif %}{% if leg.booking_ref %}<span class="badge">Ref {{ leg.booking_ref }}</span>{% endif %}</p>
       </div>
       <a class="n-ev__edit" href="{% url 'manage:leg_edit' trip.pk leg.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit transport" aria-label="Edit {{ leg.mode_label }} {{ leg.origin.city_name }} to {{ leg.destination.city_name }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>

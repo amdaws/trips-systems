@@ -133,8 +133,8 @@ class BudgetPageTests(PlannerCase):
         page = response.content.decode()
         for gone in ("<th>Budgeted</th>", "<th>Booked</th>", "<th>Purchased</th>", "<th>Funded</th>"):
             self.assertNotIn(gone, page)
-        self.assertIn("Estimated (AUD)", page)
-        self.assertIn("estimated for planned items", page)
+        self.assertIn('<span class="n-label">Estimated</span>', page)
+        self.assertIn("estimated, for what's still planned", page)
         totals = response.context["totals"]
         self.assertEqual(totals["planned"], Decimal("200"))
         stay.status = "booked"

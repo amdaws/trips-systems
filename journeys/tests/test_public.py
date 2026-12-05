@@ -43,8 +43,8 @@ class PrivacyTests(TestCase):
 
     def test_legs_read_city_to_city_with_hubs_underneath(self):
         response = self.client.get(reverse("journeys:trip", args=[self.trip.slug]))
-        self.assertContains(response, '<span class="journey-card__route">Brisbane → Hong Kong</span>', html=True)
-        self.assertContains(response, '<span class="journey-card__route">Hong Kong → Shenzhen</span>', html=True)
+        self.assertContains(response, '<span class="journey-card__route">Brisbane <i class="n-i n-i--arrow" aria-hidden="true"></i> Hong Kong</span>', html=True)
+        self.assertContains(response, '<span class="journey-card__route">Hong Kong <i class="n-i n-i--arrow" aria-hidden="true"></i> Shenzhen</span>', html=True)
         self.assertContains(response, '<span class="dayrow__title">Hong Kong → Shenzhen</span>', html=True)
         self.assertContains(response, "Brisbane International Airport")
         self.assertContains(response, '<span class="pinyin">(Shenzhenbei)</span>', html=True)

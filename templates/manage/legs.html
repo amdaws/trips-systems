@@ -1,61 +1,92 @@
 {% extends "manage/base.html" %}
+{% load n_look %}
+{% comment %} Transport: a departure board. What's booked, as a figure and a dot for each leg by kind; then the legs by
+   day, each a row: times, its icon, where from and to, its number, its state, and what you can do with it. {% endcomment %}
 
 {% block page_title %}Transport · {{ trip.title }}{% endblock %}
+{% block page_class %}n-board-page{% endblock %}
 
 {% block manage_content %}
-<div class="toolbar">
-  <h2>Transport</h2>
-  <div class="btn-row">
-    <a class="btn" href="{% url 'manage:imports' %}?trip={{ trip.pk }}">Import a booking</a>
-    <a class="btn btn--primary" href="{% url 'manage:leg_create' trip.pk %}">Add transport</a>
+<header class="n-hero">
+  <div>
+    <p class="n-label">Transport</p>
+    <h1 class="n-hero__title">Departures</h1>
   </div>
-</div>
+  <div class="n-actions">
+    <a class="btn" href="{% url 'manage:imports' %}?trip={{ trip.pk }}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Import a booking</a>
+    <a class="btn btn--primary" href="{% url 'manage:leg_create' trip.pk %}"><i class="n-i n-i--plus" aria-hidden="true"></i>Add transport</a>
+  </div>
+</header>
+
 {% if counts.total %}
-<section class="card to-book" aria-labelledby="to-book-title">
-  <div class="to-book__head">
-    <h3 id="to-book-title" class="to-book__title">{{ counts.booked }} of {{ counts.total }} booked</h3>
-    <p class="to-book__text">{% if counts.to_book %}{{ counts.to_book }} still to book{% if counts.on_sale %} · <strong class="to-book__warn">{{ counts.on_sale }} train{{ counts.on_sale|pluralize }} on sale now</strong>{% endif %}{% else %}Everything's booked.{% endif %}</p>
+<section class="n-booked n-panel" aria-labelledby="booked-title" data-light>
+  <div class="n-booked__lead">
+    <h2 id="booked-title" class="visually-hidden">Booked</h2>
+    <span class="n-figure">{{ counts.booked }}<span class="n-booked__of">/{{ counts.total }}</span></span>
+    <span>
+      <span class="n-label">Booked</span>
+      <span class="n-booked__text">{% if counts.to_book %}{{ counts.to_book }} still to book{% else %}Everything's booked.{% endif %}</span>
+      {% if counts.on_sale %}<span class="n-status n-status--warn">{{ counts.on_sale }} train{{ counts.on_sale|pluralize }} on sale now</span>{% endif %}
+    </span>
   </div>
-  <div class="to-book__bar" aria-hidden="true"><span style="inline-size: {{ counts.percent }}%"></span></div>
-  <ul class="to-book__groups">
-    {% for group in counts.groups %}<li><span class="swatch swatch--{{ group.swatch }}" aria-hidden="true"></span>{{ group.label }} <strong>{{ group.booked }}/{{ group.total }}</strong>{% if group.booked == group.total %} <span class="tick" aria-label="all booked">✓</span>{% endif %}</li>{% endfor %}
+  <div class="n-meter n-meter--mint n-booked__meter" aria-hidden="true"><span style="inline-size: {{ counts.percent }}%"></span></div>
+  <ul class="n-booked__kinds" role="list">
+    {% for group in counts.groups %}
+    <li>
+      <span class="n-booked__kind"><span class="swatch swatch--{{ group.swatch }}" aria-hidden="true"></span>{{ group.label }}</span>
+      <ul class="n-dots" aria-hidden="true">{% for i in group.total|times %}<li{% if forloop.counter <= group.booked %} class="is-on"{% endif %}></li>{% endfor %}</ul>
+      <span class="n-mono">{{ group.booked }}/{{ group.total }}{% if group.booked == group.total %} <span class="tick" aria-label="all booked">✓</span>{% endif %}</span>
+    </li>
+    {% endfor %}
   </ul>
-  {% if counts.skipped %}<p class="small muted">Metro rides and walks are paid on the day, so they aren't counted.</p>{% endif %}
+  {% if counts.skipped %}<p class="n-dim small">Metro rides and walks are paid on the day, so they aren't counted.</p>{% endif %}
 </section>
-<nav class="segmented to-book__show" aria-label="Show">
+<nav class="segmented" aria-label="Show">
   <a class="segmented__item" href="{% url 'manage:legs' trip.pk %}"{% if show == "all" %} aria-current="page"{% endif %}>All</a>
-  <a class="segmented__item" href="?show=to-book"{% if show == "to-book" %} aria-current="page"{% endif %}>Still to book <span class="to-book__count">{{ counts.to_book }}</span></a>
-  <a class="segmented__item" href="?show=booked"{% if show == "booked" %} aria-current="page"{% endif %}>Booked <span class="to-book__count">{{ counts.booked }}</span></a>
+  <a class="segmented__item" href="?show=to-book"{% if show == "to-book" %} aria-current="page"{% endif %}>Still to book <span class="n-mono n-dim">{{ counts.to_book }}</span></a>
+  <a class="segmented__item" href="?show=booked"{% if show == "booked" %} aria-current="page"{% endif %}>Booked <span class="n-mono n-dim">{{ counts.booked }}</span></a>
 </nav>
 {% endif %}
-<div class="table-wrap">
-  <table class="table">
-    <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>From → to</th><th>Status</th><th>Route on map</th><th></th></tr></thead>
-    <tbody>
-      {% for leg in legs %}
-      <tr>
-        <td class="num">{{ leg.depart_date|date:"D j M" }}</td>
-        <td class="num">{{ leg.depart_time|time:"H:i" }}{% if leg.arrive_time %}–{{ leg.arrive_time|time:"H:i" }}{% if leg.arrives_next_day %} +1{% endif %}{% endif %}</td>
-        <td><span class="mode mode--{{ leg.mode_class }}">{{ leg.mode_label }}</span>{% if leg.number %}<br><strong>{{ leg.number }}</strong>{% endif %}{% if leg.operator %} <span class="small muted">{{ leg.operator }}</span>{% endif %}</td>
-        <td class="entry__body">{% include "journeys/_leg_route.html" %}{% if leg.notes %}<p class="small muted">{{ leg.notes|truncatechars:90 }}</p>{% endif %}{% include "journeys/_lookup_links.html" %}</td>
-        <td>{% include "manage/_status_badge.html" with plan=leg %}{% if leg.booking.sale %}<br><span class="small {% if leg.booking.on_sale %}to-book__warn{% else %}muted{% endif %}">{{ leg.booking.sale }}</span>{% endif %}{% include "manage/_plan_cost.html" with plan=leg %}{% include "manage/_missing_badge.html" with plan=leg %}{% if leg.seat_class %}<br><span class="small muted">{{ leg.seat_class }}</span>{% endif %}</td>
-        <td class="small">{% if leg.path_status == "ok" %}<span class="tick">✓</span> {{ leg.get_path_source_display }}{% else %}<span class="badge badge--amber">{{ leg.get_path_status_display }}</span>{% endif %}</td>
-        <td class="num">
-          {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.visible %}
-          {% include "manage/_confirm_button.html" with plan=leg kind="leg" %}
-          <a class="btn btn--small" href="{% url 'manage:leg_edit' trip.pk leg.pk %}{% if show != "all" %}?next={{ request.get_full_path|urlencode }}{% endif %}">Edit</a>
-          {% if leg.mode in "train boat car bus shuttle" %}
-          <form method="post" action="{% url 'manage:leg_retrace' trip.pk leg.pk %}" style="display:inline">{% csrf_token %}<button class="btn btn--small" type="submit" title="Trace the route again">Retrace</button></form>
-          {% endif %}
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7" class="muted">{% if show == "to-book" %}Nothing left to book.{% elif show == "booked" %}Nothing booked yet.{% else %}No transport yet.{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-<p class="small muted">Booked: its status is Booked (adding its confirmation books it). Train tickets go on sale {{ trip.train_ticket_window }} days before the train leaves (change this in the trip's settings).</p>
-<p class="small muted">Visible transport is part of the itinerary, under its day; hidden transport stays only on this page. Visitors to the trip page (if its setting lets them in) see all of it with the airline or railway, never the number: flights with times to the nearest hour, trains rounded up to the quarter hour.</p>
-<p class="small muted">Routes: flights follow the real track of a recent flight with the same number (adsb.lol's open archive, ODbL; or Flightradar24 when a token is set), or a great-circle arc where there's no coverage; trains follow OpenStreetMap railway track; boats follow the river; road trips use OSRM routing. Map data © OpenStreetMap contributors (ODbL).</p>
+
+<ol class="n-board" role="list">
+  {% for leg in legs %}
+  {% ifchanged leg.depart_date %}<li class="n-board__date"><span class="n-mono">{{ leg.depart_date|date:"D j M"|upper }}</span></li>{% endifchanged %}
+  <li class="n-board__row n-board__row--{{ leg.mode_class }}{% if leg.status == 'booked' %} is-booked{% endif %}" data-light>
+    <div class="n-board__when">
+      <span class="n-board__time">{{ leg.depart_time|time:"H:i"|default:"--:--" }}</span>
+      {% if leg.arrive_time %}<span class="n-board__arrive">{{ leg.arrive_time|time:"H:i" }}{% if leg.arrives_next_day %}<sup>+1</sup>{% endif %}</span>{% endif %}
+    </div>
+    <span class="n-board__icon" title="{{ leg.mode_label }}"><i class="n-i n-i--{{ leg.mode_class|mode_icon }}" aria-hidden="true"></i></span>
+    <div class="n-board__route">
+      {% include "journeys/_leg_route.html" %}
+      <p class="n-board__meta">{{ leg.mode_label }}{% if leg.number %} <span class="n-code">{{ leg.number }}</span>{% endif %}{% if leg.operator %} · {{ leg.operator }}{% endif %}{% if leg.seat_class %} · {{ leg.seat_class }}{% endif %}</p>
+      {% if leg.notes %}<p class="small n-dim">{{ leg.notes|truncatechars:90 }}</p>{% endif %}
+      {% include "journeys/_lookup_links.html" %}
+    </div>
+    <div class="n-board__state">
+      {% include "manage/_status_badge.html" with plan=leg %}
+      {% if leg.booking.sale %}<span class="small {% if leg.booking.on_sale %}to-book__warn{% else %}n-dim{% endif %}">{{ leg.booking.sale }}</span>{% endif %}
+      {% include "manage/_plan_cost.html" with plan=leg %}{% include "manage/_missing_badge.html" with plan=leg %}
+      <span class="small n-dim">{% if leg.path_status == "ok" %}<span class="tick">✓</span> {{ leg.get_path_source_display }}{% else %}<span class="badge badge--amber">{{ leg.get_path_status_display }}</span>{% endif %}</span>
+    </div>
+    <div class="n-board__do">
+      {% url 'manage:leg_toggle' trip.pk leg.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=leg.visible %}
+      {% include "manage/_confirm_button.html" with plan=leg kind="leg" %}
+      <a class="btn btn--small" href="{% url 'manage:leg_edit' trip.pk leg.pk %}{% if show != "all" %}?next={{ request.get_full_path|urlencode }}{% endif %}"><i class="n-i n-i--edit" aria-hidden="true"></i>Edit</a>
+      {% if leg.mode in "train boat car bus shuttle" %}
+      <form method="post" action="{% url 'manage:leg_retrace' trip.pk leg.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn--small btn--subtle" type="submit" title="Trace the route again"><i class="n-i n-i--route" aria-hidden="true"></i>Retrace</button></form>
+      {% endif %}
+    </div>
+  </li>
+  {% empty %}
+  <li class="n-empty"><i class="n-i n-i--plane" aria-hidden="true"></i><p>{% if show == "to-book" %}Nothing left to book.{% elif show == "booked" %}Nothing booked yet.{% else %}No transport yet.{% endif %}</p></li>
+  {% endfor %}
+</ol>
+
+<details class="n-notes">
+  <summary>About bookings, who sees what, and the routes</summary>
+  <p>Booked: its status is Booked (adding its confirmation books it). Train tickets go on sale {{ trip.train_ticket_window }} days before the train leaves (change this in the trip's settings).</p>
+  <p>Visible transport is part of the itinerary, under its day; hidden transport stays only on this page. Visitors to the trip page (if its setting lets them in) see all of it with the airline or railway, never the number: flights with times to the nearest hour, trains rounded up to the quarter hour.</p>
+  <p>Routes: flights follow the real track of a recent flight with the same number (adsb.lol's open archive, ODbL; or Flightradar24 when a token is set), or a great-circle arc where there's no coverage; trains follow OpenStreetMap railway track; boats follow the river; road trips use OSRM routing. Map data © OpenStreetMap contributors (ODbL).</p>
+</details>
 {% endblock %}

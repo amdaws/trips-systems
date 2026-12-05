@@ -16,7 +16,7 @@ class PageTests(TestCase):
     def test_legals_page(self):
         response = self.client.get(reverse("core:legals"))
         self.assertContains(response, "<h1>Legals</h1>", html=True)
-        self.assertContains(response, f'href="{reverse("core:legals")}" aria-current="page"')
+        self.assertContains(response, f'href="{reverse("core:legals")}"')   # in the footer of every page
         for section in ("privacy", "terms", "credits", "contact"):
             self.assertContains(response, f'id="{section}"')
             self.assertContains(response, f'href="#{section}"')  # in the contents list
@@ -215,6 +215,7 @@ class ChangelogTests(TestCase):
 class HeaderTests(TestCase):
     def test_no_trips_tab(self):
         page = self.client.get("/journey/").content.decode()
-        nav = page[page.index('<nav aria-label="Main">'):page.index("</nav>", page.index('<nav aria-label="Main">'))]
+        start = page.index('aria-label="Main">')
+        nav = page[start:page.index("</nav>", start)]
         self.assertNotIn(">Trips<", nav)
         self.assertIn(">Journey<", nav)

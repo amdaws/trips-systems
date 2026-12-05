@@ -310,7 +310,7 @@ MOVE_ICONS = {"flight": "plane", "hsr": "train", "train": "train", "metro": "met
 
 
 def planner_days(trip):
-    """The planner's itinerary (the New look's trip page): each day with only what is visible on the itinerary.
+    """The planner's itinerary (its trip page): each day with only what is visible on the itinerary.
     The short list shows its date, its title (day_titles), its journeys ("Guilin → Chengdu", with a plane or train),
     where it sleeps ("Guilin (Ritz-Carlton)", a hidden stay by its city alone) and its first three timed activities.
     The day panel shows its stays at the top (the hotel you leave with its check-out time, the one you arrive at with
@@ -426,8 +426,6 @@ def calendar_months(days, today=None):
     if not days:
         return []
     by_date = {day["date"]: day for day in days}
-    for day in days:   # how many plans, for the list of dates with plans (the Original look)
-        day["count"] = sum(_calendar_counts(day).values())
     first, last = days[0]["date"], days[-1]["date"]
     months, start = [], first.replace(day=1)
     while start <= last:

@@ -135,7 +135,7 @@
   });
   if (window.mapStyle) window.mapStyle.attach(map, standardTiles);   // Standard or Minimal (js/map-style.js)
   else standardTiles.addTo(map);
-  // Room around what the map shows, clear of what floats over it (the New look's panel and header).
+  // Room around what the map shows, clear of what floats over it (the panel and header).
   function room(pad) { return window.mapStyle ? window.mapStyle.frame(map, pad) : { padding: [pad, pad] }; }
   var layers = { city: L.layerGroup().addTo(map), world: L.layerGroup() };
   var worldLayers = { trains: L.layerGroup().addTo(layers.world), flights: L.layerGroup() };

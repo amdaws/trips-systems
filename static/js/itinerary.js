@@ -1,5 +1,5 @@
 /*
- * The planner's itinerary, New look (templates/new/manage/trip.html). Pressing a day opens its plan in the day panel,
+ * The planner's itinerary (templates/manage/trip.html). Pressing a day opens its plan in the day panel,
  * which slides out from behind the itinerary and sits beside it (on a phone, over the whole screen), and lights the day
  * on the map (js/trip-map.js), framed in the room left beside the two. In the panel,
  * Add (transport, an activity or a stay) and each plan's Edit open their forms in the panel itself (?panel=1, the New

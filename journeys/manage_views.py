@@ -27,7 +27,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 
-from core import hub, looks
+from core import hub
 
 from . import activity_import, booking_costs, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
@@ -359,15 +359,11 @@ def trip_leave(request, pk):
 def trip_overview(request, pk):
     trip = _trip(request, pk)
     today = timezone.localdate()
-    new_look = looks.current() == looks.NEW
     open_day = request.GET.get("day", "")
-    itinerary = _itinerary(trip) if new_look else None
     context = _context(
         trip, "overview",
-        # The New look: each day short, opening into a side panel with everything visible on it (presenters.planner_days);
-        # the Original: its day-by-day transport, as before. Either way only what is visible on the itinerary.
-        itinerary=itinerary,
-        days=None if new_look else presenters.timeline(trip, private=True, only_visible=True),
+        # Each day short, opening into a side panel with everything visible on it (presenters.planner_days).
+        itinerary=_itinerary(trip),
         open_day=int(open_day) if open_day.isdigit() else None,
         summary=presenters.summary(trip),
         budget=_budget_totals(trip),
@@ -447,8 +443,8 @@ def _day_drawn(request, trip, date_):
     """A day's row in the itinerary and its panel, drawn again (after a move or a new title)."""
     day = next(d for d in _itinerary(trip) if d["date"] == date_)
     context = {"trip": trip, "d": day}
-    return {"row": render_to_string("new/manage/_itin_row.html", context, request),
-            "plan": render_to_string("new/manage/_day_plan.html", context, request)}
+    return {"row": render_to_string("manage/_itin_row.html", context, request),
+            "plan": render_to_string("manage/_day_plan.html", context, request)}
 
 
 @staff_required

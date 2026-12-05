@@ -1,5 +1,5 @@
 /*
- * The New look (templates/new/, core/looks.py): a design of its own, after the Hub.
+ * The planner's look (the only one since 5 Dec 2026, when the Original look and its site.css were removed): after the Hub.
  *
  * A black room lit in red, or, in light, a pale room with the same red light (Aaron, 29 Nov 2026). Thin, wide capitals for labels (Lexend Giga), thin Lexend for words and big figures, and an
  * aviation monospace (B612 Mono, as in FareAtlas) for times, dates, codes and money: the Hub's own typefaces. Glass
@@ -143,7 +143,8 @@ a:hover { color: var(--red-3); text-decoration-color: currentColor; }
     radial-gradient(34vmax 22vmax at 20% 14%, rgb(232 40 63 / 0.2), transparent 70%),
     radial-gradient(30vmax 22vmax at 84% 4%, rgb(150 16 42 / 0.22), transparent 70%),
     radial-gradient(40vmax 30vmax at 55% 115%, rgb(232 40 63 / 0.08), transparent 70%);
-  animation: n-drift 28s ease-in-out infinite alternate;
+  /* Still, not drifting (5 Dec 2026): moving, this layer, far bigger than the window, was kept as its own huge image
+     and redrawn every frame for as long as a tab stayed open. */
 }
 .n-sky span:last-child {
   position: absolute;
@@ -202,10 +203,10 @@ a:hover { color: var(--red-3); text-decoration-color: currentColor; }
   backdrop-filter: blur(18px) saturate(150%);
 }
 
-.n-top::after {   /* a red light that travels along the bar's edge */
+.n-top::after {   /* a red light that travels along the bar's edge (moved, not resized: no layout each frame) */
   content: "";
   position: absolute;
-  inset-inline: 10% 60%;
+  inset-inline: 4% 66%;
   inset-block-end: -1px;
   block-size: 1px;
   background: linear-gradient(90deg, transparent, var(--red), transparent);
@@ -228,13 +229,6 @@ a:hover { color: var(--red-3); text-decoration-color: currentColor; }
 .n-who { display: grid; place-items: center; inline-size: 1.9rem; block-size: 1.9rem; border: 1px solid var(--hair-2); border-radius: 50%; font: 0.7rem var(--mono); color: var(--ink-2); }
 
 /* The look switch: a red light under the look in use. */
-.look-switch { position: relative; isolation: isolate; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border: 1px solid var(--hair-2); border-radius: 9px; background: var(--fill); }
-.look-switch[hidden] { display: none; }
-.look-switch__option { min-block-size: 1.7rem; padding: 0 0.7rem; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); font: 300 0.62rem/1 var(--wide); letter-spacing: 0.18em; text-transform: uppercase; cursor: pointer; transition: color 0.2s ease; }
-.look-switch__option:hover { color: var(--ink-0); }
-.look-switch__option[aria-pressed="true"] { color: #fff; }
-.look-switch__thumb { position: absolute; z-index: -1; inset-block: 2px; inset-inline-start: 2px; inline-size: calc(50% - 2px); border-radius: 7px; background: linear-gradient(135deg, #ff5566, var(--red-deep)); box-shadow: var(--glow); transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1); }
-.look-switch[data-going="original"] .look-switch__thumb { transform: none; }
 
 /* Light or dark: System (this device's setting), Light or Dark, as three small icons (js/theme.js). In the Hub it is the
    Hub's own choice, the same as in its corner menu, kept with the person's account. */
@@ -380,7 +374,7 @@ a:hover { color: var(--red-3); text-decoration-color: currentColor; }
 .n-status--booked, .badge--green { color: var(--mint); }
 .n-status--booked::before, .badge--green::before { background: var(--mint); box-shadow: 0 0 8px rgb(94 227 161 / 0.8); }
 .n-status--planned, .badge--blue { color: var(--red-2); }
-.n-status--planned::before, .badge--blue::before { background: var(--red); box-shadow: 0 0 8px rgb(255 59 78 / 0.9); animation: n-ping 2.6s ease-out infinite; }
+.n-status--planned::before, .badge--blue::before { background: var(--red); box-shadow: 0 0 8px rgb(255 59 78 / 0.9); animation: n-ping 2.6s ease-out 3; }   /* three pings, then still */
 .n-status--warn, .badge--amber { color: var(--amber); }
 .n-status--warn::before, .badge--amber::before { background: var(--amber); box-shadow: 0 0 8px rgb(255 189 89 / 0.8); }
 .badge--red { color: var(--red-2); }
@@ -600,7 +594,7 @@ form.is-busy { opacity: 0.6; pointer-events: none; }
 .chip-pop[open] > summary svg { transform: rotate(180deg); }
 .chip-pop__panel { position: absolute; z-index: 1400; inset-block-start: calc(100% + 0.4rem); inset-inline-start: 0; inline-size: min(24rem, calc(100vw - 2rem)); max-block-size: 60vh; overflow: auto; padding: 0.9rem 1rem; border: 1px solid var(--hair-2); border-radius: var(--r); background: var(--glass-2); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: var(--lift); }
 .chip-pop__heading { margin-block-end: 0.5rem; color: var(--ink-3); font: 300 0.62rem/1.4 var(--wide); letter-spacing: 0.2em; text-transform: uppercase; }
-.chip--new .chip__dot, .chip__dot { inline-size: 0.45rem; block-size: 0.45rem; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px rgb(255 59 78 / 0.9); animation: n-ping 2.6s ease-out infinite; }
+.chip--new .chip__dot, .chip__dot { inline-size: 0.45rem; block-size: 0.45rem; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px rgb(255 59 78 / 0.9); animation: n-ping 2.6s ease-out 3; }
 
 .stops { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; counter-reset: stop; }
 .stops li { display: grid; gap: 0.1rem; padding-inline-start: 2rem; position: relative; counter-increment: stop; }
@@ -1530,9 +1524,8 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 @keyframes n-slide { from { opacity: 0; transform: translateX(16px); } }
 @keyframes n-sheet { from { transform: translateY(40px); opacity: 0; } }
 @keyframes n-sheet-away { to { transform: translateY(40px); opacity: 0; } }
-@keyframes n-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-4%, 3%, 0) scale(1.1); } }
-@keyframes n-sweep { from { inset-inline: 4% 66%; opacity: 0.5; } to { inset-inline: 66% 4%; opacity: 1; } }
-@keyframes n-beacon { 50% { box-shadow: 0 0 4px 1px rgb(255 59 78 / 0.4); opacity: 0.7; } }
+@keyframes n-sweep { from { transform: translateX(0); opacity: 0.5; } to { transform: translateX(206.67%); opacity: 1; } }   /* 62% of the bar: 62 / 30 of itself */
+@keyframes n-beacon { 50% { opacity: 0.55; } }   /* a fade, not a changing glow: nothing to repaint */
 @keyframes n-ping { 0% { box-shadow: 0 0 0 0 rgb(255 59 78 / 0.7); } 75%, 100% { box-shadow: 0 0 0 6px rgb(255 59 78 / 0); } }
 @keyframes n-tick { 50% { opacity: 0.6; } }
 @keyframes n-shimmer { to { background-position: -200% 0; } }
@@ -1653,15 +1646,13 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 
 @media (max-width: 47.99rem) {
   .n-mark__word { letter-spacing: 0.12em; font-size: 0.6rem; }
-  .look-switch__option { padding: 0 0.5rem; font-size: 0.52rem; letter-spacing: 0.1em; }
-  .n-tripbar .n-vis, .n-tripbar__note, .n-tripbar__public { display: none; }
+    .n-tripbar .n-vis, .n-tripbar__note, .n-tripbar__public { display: none; }
   .n-tripbar__tools { position: static; display: flex; gap: 0.35rem; margin-inline-start: auto; }
   .n-tripbar--public .n-tripbar__id { flex: 1 1 auto; }
   .n-tripbar--public { column-gap: 0.5rem; }
   .n-dock { position: absolute; inset-block: calc(52svh - 3.4rem) auto; inset-inline-start: 0.6rem; }
 }
 
-.look-switch { grid-template-columns: repeat(2, minmax(max-content, 1fr)); }
 @media (max-width: 47.99rem) {
   .n-tripbar--public .n-tripbar__id { flex: 1 1 0; min-inline-size: 0; }
   .n-tripbar--public .n-tripbar__tools { order: 1; }
@@ -1692,8 +1683,7 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
   .n-top__nav a[aria-current="page"]::after { inset-inline: 0.45rem; }
   .n-top__end { gap: 0.35rem; }
   .n-theme__option { inline-size: 1.65rem; }
-  .look-switch__option { padding: 0 0.4rem; letter-spacing: 0.06em; }
-}
+  }
 
 /* ---------- The planner's itinerary: a short row a day, and the day panel (templates/new/manage/trip.html, js/itinerary.js) ---------- */
 

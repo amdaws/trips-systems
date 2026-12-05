@@ -67,8 +67,8 @@ class PlanningTogetherTests(TestCase):
         item = ChecklistItem.objects.create(trip=trip, text="Passports")
         self.client.post(reverse("manage:checklist_toggle", args=[trip.pk, item.pk]), headers=who(2))
         item.refresh_from_db(); self.assertTrue(item.done, "Ben changes the trip as Ann does")
-        self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(2)), "With Ann")
-        self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(1)), "With Ben")
+        self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(2)), "with Ann")
+        self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(1)), "with Ben")
         self.assertNotContains(self.client.get(reverse("manage:dashboard"), headers=who(3)), "Japan 2027")
 
     def test_the_form_offers_everyone_else_with_the_planner_by_name_only(self):
@@ -95,8 +95,8 @@ class PlanningTogetherTests(TestCase):
         self.assertEqual(Trip.objects.owned_by(self.ann).count(), 1)
         self.assertEqual(Trip.objects.owned_by(self.ben).count(), 1)
         page = self.client.get(reverse("manage:dashboard"), headers=who(1)).content.decode()
-        self.assertEqual(page.count("<h2>Japan 2027</h2>"), 1)
-        self.assertIn("With Ben, Cy", page)
+        self.assertEqual(page.count('<span class="n-pass__title">Japan 2027</span>'), 1)
+        self.assertIn("with Ben, Cy", page)
         self.assertEqual(trip.planners(), [self.ann, self.ben, self.cy])
 
     # ---------- who can change who plans it ----------

@@ -1,18 +1,32 @@
 {% extends "manage/base.html" %}
+{% load n_look %}
+{% comment %} Stays: the nights as a ribbon (each stay as wide as its nights), then each stay: when, how many nights,
+   where, and its state. Tick several to change them together (js/manage.js: data-bulk-*). {% endcomment %}
 
 {% block page_title %}Stays · {{ trip.title }}{% endblock %}
 
 {% block manage_content %}
-<div class="toolbar">
-  <h2>Stays</h2>
-  <div class="btn-row">
-    <a class="btn" href="{% url 'manage:taxi_cards' trip.pk %}">Taxi cards</a>
-    <a class="btn" href="{% url 'manage:imports' %}?trip={{ trip.pk }}">Import a booking</a>
-    <a class="btn btn--primary" href="{% url 'manage:stay_create' trip.pk %}">Add a stay</a>
+<header class="n-hero">
+  <div>
+    <p class="n-label">Stays</p>
+    <h1 class="n-hero__title">Nights</h1>
   </div>
-</div>
-<p class="small muted">Hotel names, addresses and booking numbers never appear on public pages: visitors see each stay's city, dates and metro or taxi directions. Visible stays are part of the itinerary (where you sleep each night); hidden ones stay only on this page. Metro maps by <a href="https://www.metroman.cn/en/maps" target="_blank" rel="noopener noreferrer">MetroMan</a>; station positions © OpenStreetMap contributors.</p>
+  <div class="n-actions">
+    <a class="btn" href="{% url 'manage:taxi_cards' trip.pk %}"><i class="n-i n-i--car" aria-hidden="true"></i>Taxi cards</a>
+    <a class="btn" href="{% url 'manage:imports' %}?trip={{ trip.pk }}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Import a booking</a>
+    <a class="btn btn--primary" href="{% url 'manage:stay_create' trip.pk %}"><i class="n-i n-i--plus" aria-hidden="true"></i>Add a stay</a>
+  </div>
+</header>
+
 {% if stays %}
+<ol class="n-ribbon" role="list" aria-label="The nights, stay by stay">
+  {% for stay in stays %}
+  <li class="n-ribbon__stay{% if stay.status == 'booked' %} is-booked{% endif %}" style="flex-grow: {{ stay.nights|default:1 }}" title="{{ stay.label }} · {{ stay.nights }} night{{ stay.nights|pluralize }} · {{ stay.check_in_date|date:'j M' }}–{{ stay.check_out_date|date:'j M' }}">
+    <a href="#stay-{{ stay.pk }}"><span class="n-ribbon__name">{{ stay.city.name|default:stay.label }}</span><span class="n-mono">{{ stay.nights }}</span></a>
+  </li>
+  {% endfor %}
+</ol>
+
 <form id="bulk-form" method="post" action="{% url 'manage:stays_bulk' trip.pk %}" class="bulk-bar" data-bulk-bar>
   {% csrf_token %}
   <label class="bulk-bar__all"><input type="checkbox" data-bulk-all> <span data-bulk-count>Select all</span></label>
@@ -25,26 +39,42 @@
   <p class="small bulk-bar__note" data-bulk-note aria-live="polite"></p>
 </form>
 {% endif %}
-<div class="table-wrap">
-  <table class="table">
-    <thead><tr><th class="bulk-cell"><span class="visually-hidden">Select</span></th><th>Stay</th><th>Dates</th><th class="num">Nights</th><th>Weather</th><th>Property</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-      {% for stay in stays %}
-      <tr data-bulk-row>
-        <td class="bulk-cell"><input type="checkbox" class="bulk-check" form="bulk-form" name="stays" value="{{ stay.pk }}" data-bulk-item aria-label="Select {{ stay.label }}"></td>
-        <td><strong>{{ stay.label }}</strong>{% if stay.city %}<br><span class="small muted">{{ stay.city.name }}</span>{% endif %}
-          {% if stay.planned %}<br><span class="small">{{ stay.planned|length }} activit{{ stay.planned|length|pluralize:"y,ies" }}: {% for item in stay.planned|slice:":3" %}{{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if stay.planned|length > 3 %} and {{ stay.planned|length|add:"-3" }} more{% endif %}</span>{% endif %}</td>
-        <td class="num">{{ stay.check_in_date|date:"D j M" }}{% if stay.check_in_time %} {{ stay.check_in_time|time:"H:i" }}{% endif %}<br>{{ stay.check_out_date|date:"D j M" }}{% if stay.check_out_time %} {{ stay.check_out_time|time:"H:i" }}{% endif %}<br><span class="small muted">Day {{ stay.first_day }}{% if stay.last_day != stay.first_day %}–{{ stay.last_day }}{% endif %}</span></td>
-        <td class="num">{{ stay.nights }}</td>
-        <td class="small">{{ stay.weather_text|default:"—" }}</td>
-        <td>{% if stay.url %}<a href="{{ stay.url }}" target="_blank" rel="noopener nofollow">{{ stay.name|default:"Property page" }}</a>{% else %}{{ stay.name|default:"—" }}{% endif %}{% if stay.address %}<br><span class="small muted">{{ stay.address }}</span>{% endif %}{% include "manage/_stay_metro.html" %}{% if stay.phone or stay.email %}<br><span class="small">{% if stay.phone %}<a href="tel:{{ stay.phone|cut:' ' }}">{{ stay.phone }}</a>{% endif %}{% if stay.phone and stay.email %} · {% endif %}{% if stay.email %}<a href="mailto:{{ stay.email }}">{{ stay.email }}</a>{% endif %}</span>{% endif %}</td>
-        <td>{% include "manage/_status_badge.html" with plan=stay %}{% if stay.booking_ref %}<br><span class="small">{{ stay.booking_ref }}</span>{% endif %}{% include "manage/_plan_cost.html" with plan=stay %}{% include "manage/_missing_badge.html" with plan=stay %}</td>
-        <td class="num"><span class="cluster" style="justify-content: flex-end">{% url 'manage:stay_toggle' trip.pk stay.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=stay.visible %}{% include "manage/_confirm_button.html" with plan=stay kind="stay" %}<a class="btn btn--small" href="{% url 'manage:stay_edit' trip.pk stay.pk %}">Edit</a></span></td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="8" class="muted">No stays yet.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+
+<ol class="n-keys" role="list">
+  {% for stay in stays %}
+  <li class="n-key{% if stay.status == 'booked' %} is-booked{% endif %}" id="stay-{{ stay.pk }}" data-bulk-row data-light>
+    <input type="checkbox" class="bulk-check n-key__pick" form="bulk-form" name="stays" value="{{ stay.pk }}" data-bulk-item aria-label="Select {{ stay.label }}">
+    <div class="n-key__when">
+      <span class="n-mono">{{ stay.check_in_date|date:"D j M"|upper }}{% if stay.check_in_time %} <span class="n-dim n-num">{{ stay.check_in_time|time:"H:i" }}</span>{% endif %}</span>
+      <span class="n-key__line" aria-hidden="true"></span>
+      <span class="n-mono">{{ stay.check_out_date|date:"D j M"|upper }}{% if stay.check_out_time %} <span class="n-dim n-num">{{ stay.check_out_time|time:"H:i" }}</span>{% endif %}</span>
+      <span class="n-label">Day {{ stay.first_day }}{% if stay.last_day != stay.first_day %}–{{ stay.last_day }}{% endif %}</span>
+    </div>
+    <div class="n-key__nights"><span class="n-figure">{{ stay.nights }}</span><span class="n-label">night{{ stay.nights|pluralize }}</span></div>
+    <div class="n-key__where">
+      <h2 class="n-key__title">{{ stay.label }}</h2>
+      {% if stay.city %}<p class="n-dim small"><i class="n-i n-i--pin" aria-hidden="true"></i> {{ stay.city.name }}</p>{% endif %}
+      <p class="small">{% if stay.url %}<a href="{{ stay.url }}" target="_blank" rel="noopener nofollow">{{ stay.name|default:"Property page" }}</a>{% else %}{{ stay.name|default:"" }}{% endif %}{% if stay.address %}<br><span class="n-dim">{{ stay.address }}</span>{% endif %}</p>
+      {% include "manage/_stay_metro.html" %}
+      {% if stay.phone or stay.email %}<p class="small">{% if stay.phone %}<a href="tel:{{ stay.phone|cut:' ' }}">{{ stay.phone }}</a>{% endif %}{% if stay.phone and stay.email %} · {% endif %}{% if stay.email %}<a href="mailto:{{ stay.email }}">{{ stay.email }}</a>{% endif %}</p>{% endif %}
+      {% if stay.planned %}<p class="small n-dim">{{ stay.planned|length }} activit{{ stay.planned|length|pluralize:"y,ies" }}: {% for item in stay.planned|slice:":3" %}{{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if stay.planned|length > 3 %} and {{ stay.planned|length|add:"-3" }} more{% endif %}</p>{% endif %}
+    </div>
+    <div class="n-key__state">
+      {% include "manage/_status_badge.html" with plan=stay %}
+      {% if stay.booking_ref %}<span class="n-code">{{ stay.booking_ref }}</span>{% endif %}
+      {% include "manage/_plan_cost.html" with plan=stay %}{% include "manage/_missing_badge.html" with plan=stay %}
+      {% if stay.weather_text %}<span class="weather">{{ stay.weather_text }}</span>{% endif %}
+    </div>
+    <div class="n-key__do">
+      {% url 'manage:stay_toggle' trip.pk stay.pk as toggle_url %}{% include "manage/_visibility_toggle.html" with action=toggle_url on=stay.visible %}
+      {% include "manage/_confirm_button.html" with plan=stay kind="stay" %}
+      <a class="btn btn--small" href="{% url 'manage:stay_edit' trip.pk stay.pk %}"><i class="n-i n-i--edit" aria-hidden="true"></i>Edit</a>
+    </div>
+  </li>
+  {% empty %}
+  <li class="n-empty"><i class="n-i n-i--bed" aria-hidden="true"></i><p>No stays yet.</p></li>
+  {% endfor %}
+</ol>
+
+<p class="n-dim small">Hotel names, addresses and booking numbers never appear on public pages: visitors see each stay's city, dates and metro or taxi directions. Visible stays are part of the itinerary (where you sleep each night); hidden ones stay only on this page. Metro maps by <a href="https://www.metroman.cn/en/maps" target="_blank" rel="noopener noreferrer">MetroMan</a>; station positions © OpenStreetMap contributors.</p>
 {% endblock %}

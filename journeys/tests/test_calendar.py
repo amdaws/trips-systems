@@ -1,5 +1,5 @@
 """The Calendar page (Aaron, 5 Dec 2026): each month of the trip as a grid with a dot on each date for each kind of plan
-visible on the itinerary that day; a date opens its day panel (New look) or its plans in a list (Original). Planners
+visible on the itinerary that day; a date opens its day panel. Planners
 have it next to Itinerary; visitors too, with the visitor rules, except on a trip that hides its dates."""
 
 from datetime import date, time
@@ -52,15 +52,12 @@ class PlannerCalendarTests(TestCase):
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
         self.url = reverse("manage:calendar", args=[self.trip.pk])
 
-    def test_next_to_itinerary_in_both_looks(self):
-        for look in ("new", "original"):
-            self.client.cookies["planner_look"] = look
-            page = self.client.get(reverse("manage:trip", args=[self.trip.pk])).content.decode()
-            self.assertIn(f'href="{self.url}"', page)
-            self.assertLess(page.index(">Itinerary<"), page.index(f'href="{self.url}"'))
+    def test_next_to_itinerary(self):
+        page = self.client.get(reverse("manage:trip", args=[self.trip.pk])).content.decode()
+        self.assertIn(f'href="{self.url}"', page)
+        self.assertLess(page.index(">Itinerary<"), page.index(f'href="{self.url}"'))
 
-    def test_new_look_dates_open_the_day_panel(self):
-        self.client.cookies["planner_look"] = "new"
+    def test_dates_open_the_day_panel(self):
         page = self.client.get(self.url).content.decode()
         self.assertIn('id="cal-day-1" data-open-day="1"', page)
         self.assertIn("January 2027", page)
@@ -70,15 +67,6 @@ class PlannerCalendarTests(TestCase):
         self.assertIn("SECRET-HOTEL", page)   # the planner sees the hotel
         self.assertIn("js/day-moves.js", page)
         self.assertContains(self.client.get(self.url + "?day=2"), 'data-open="2"')
-
-    def test_original_look_lists_the_dates_with_plans(self):
-        self.client.cookies["planner_look"] = "original"
-        page = self.client.get(self.url).content.decode()
-        self.assertIn('href="#cal-1"', page)
-        self.assertIn('id="cal-1"', page)
-        self.assertNotIn('id="cal-3"', page)   # nothing planned on day 3
-        self.assertIn(reverse("manage:day", args=[self.trip.pk, "2027-01-03"]), page)   # its own page instead
-        self.assertIn("CX156", page)
 
     def test_only_your_trips(self):
         other = Trip.objects.create(title="Theirs", slug="theirs", start_date=date(2027, 1, 1), end_date=date(2027, 1, 2),
@@ -92,22 +80,19 @@ class VisitorCalendarTests(TestCase):
         Stay.objects.update(check_in_time=time(15, 0))
         self.url = reverse("journeys:dates", args=[self.trip.slug])
 
-    def test_in_both_looks_without_hotel_names_or_numbers(self):
-        for look in ("new", "original"):
-            self.client.cookies["planner_look"] = look
-            response = self.client.get(self.url)
-            self.assertEqual(response.status_code, 200)
-            page = response.content.decode()
-            for secret in ("SECRET-HOTEL", "CX156", "G388", "SECRET-ITEM-NOTE", "SECRETREF1", "Hidden plan"):
-                self.assertNotIn(secret, page, f"{look}: {secret}")
-            self.assertIn("Hong Kong", page)   # the hotel's city instead
-            self.assertIn("~01:00", page)   # the flight at 00:50, to the nearest hour
-            self.assertIn("~07:30", page)   # the train at 07:20, to the quarter hour
-            self.assertIn("Harbour walk", page)
-            self.assertIn(f'href="{self.url}"', self.client.get(reverse("journeys:trip", args=[self.trip.slug])).content.decode())
+    def test_without_hotel_names_or_numbers(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        page = response.content.decode()
+        for secret in ("SECRET-HOTEL", "CX156", "G388", "SECRET-ITEM-NOTE", "SECRETREF1", "Hidden plan"):
+            self.assertNotIn(secret, page, secret)
+        self.assertIn("Hong Kong", page)   # the hotel's city instead
+        self.assertIn("~01:00", page)   # the flight at 00:50, to the nearest hour
+        self.assertIn("~07:30", page)   # the train at 07:20, to the quarter hour
+        self.assertIn("Harbour walk", page)
+        self.assertIn(f'href="{self.url}"', self.client.get(reverse("journeys:trip", args=[self.trip.slug])).content.decode())
 
-    def test_new_look_panel_is_read_only(self):
-        self.client.cookies["planner_look"] = "new"
+    def test_the_panel_is_read_only(self):
         page = self.client.get(self.url).content.decode()
         self.assertIn('data-open-day="1"', page)
         self.assertIn('data-day-plan="1"', page)

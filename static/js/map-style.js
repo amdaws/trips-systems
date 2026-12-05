@@ -4,7 +4,7 @@
  * - Standard: OpenStreetMap's own tiles, as before (site.css turns them grey, or dark).
  * - Minimal: the same OpenStreetMap data, as vector tiles from OpenFreeMap, drawn by MapLibre in a quiet style with
  *   place names in English where OpenStreetMap has them: the way the Hub's own map apps draw theirs. Its colours follow
- *   the site: light or dark, or near-black with a hint of red in the New look.
+ *   the site: near-black with a hint of red, or warm paper by day.
  * MapLibre (1 MB) loads only when Minimal is first picked. Without WebGL the map stays Standard. The choice is kept as
  * "planner:map" in this browser; in the Hub, the Hub's kit keeps it with the person's account (data-keys in base.html).
  */
@@ -22,13 +22,9 @@
   // ---------- the minimal style ----------
 
   var THEMES = {
-    light: { land: "#f1f1ef", water: "#d5dde4", green: "#e7eae3", building: "#e4e4e0", road: "#ffffff", roadMinor: "#fbfbfa", roadCase: "#dcdcda",
-      border: "#b4b8bf", borderFaint: "#d2d4d8", label: "#6f747c", labelFaint: "#9aa0a8", labelWater: "#8aa0b3", halo: "#f1f1ef", country: "#4b5058" },
-    dark: { land: "#1c1c1e", water: "#121316", green: "#1e211f", building: "#262628", road: "#2d2d30", roadMinor: "#252527", roadCase: "#1c1c1e",
-      border: "#4a4a50", borderFaint: "#323236", label: "#8c8c93", labelFaint: "#66666d", labelWater: "#4e5560", halo: "#1c1c1e", country: "#a5a5ad" },
     noir: { land: "#16161b", water: "#060608", green: "#18191c", building: "#1e1e23", road: "#2a2a32", roadMinor: "#202026", roadCase: "#16161b",
       border: "#5a2e36", borderFaint: "#2e2024", label: "#8a8a94", labelFaint: "#5f5f69", labelWater: "#3d3d48", halo: "#101013", country: "#b9b9c2" },
-    // The New look by day: warm paper, borders drawn in a faint red.
+    // By day: warm paper, borders drawn in a faint red.
     paper: { land: "#f4f1ef", water: "#d8e0e6", green: "#e8ebe3", building: "#e8e3e1", road: "#ffffff", roadMinor: "#fbfaf9", roadCase: "#ddd6d4",
       border: "#d59ba4", borderFaint: "#e9d6d9", label: "#6b6e76", labelFaint: "#9a9ea6", labelWater: "#8399ab", halo: "#f4f1ef", country: "#573e46" }
   };
@@ -108,8 +104,7 @@
 
   function theme() {
     var dark = window.siteTheme ? window.siteTheme.isDark() : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    if (root.getAttribute("data-look") === "new") return dark ? THEMES.noir : THEMES.paper;
-    return dark ? THEMES.dark : THEMES.light;
+    return dark ? THEMES.noir : THEMES.paper;
   }
 
   // ---------- loading MapLibre, once ----------
@@ -229,7 +224,7 @@
     return state;
   }
 
-  document.addEventListener("themechange", function () {   // light/dark, or the Original / New look
+  document.addEventListener("themechange", function () {   // light or dark
     maps.forEach(function (state) { if (state.gl && state.gl.getMaplibreMap()) state.gl.getMaplibreMap().setStyle(style(theme())); });
   });
   window.addEventListener("storage", function (event) {    // another tab, or the account's copy from another device
@@ -238,10 +233,10 @@
     if (now !== wanted) { wanted = now; maps.forEach(show); }
   });
 
-  // Room around what a map shows: pad on every side, and more where something floats over the map (the New look's
+  // Room around what a map shows: pad on every side, and more where something floats over the map (the
   // header, and its panels over a full-page map: [data-map-overlay]). A wide band at the top or foot pads that edge;
   // a panel on the left or right pads that side, as far as its far edge (the itinerary and its day panel side by side
-  // pad the left as far as the day panel). Beside the map (the Original look, phones) nothing overlaps.
+  // pad the left as far as the day panel). Beside the map (phones) nothing overlaps.
   function frame(map, pad) {
     var box = map.getContainer().getBoundingClientRect(), edge = { top: 0, right: 0, bottom: 0, left: 0 };
     document.querySelectorAll("[data-map-overlay]").forEach(function (panel) {

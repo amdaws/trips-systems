@@ -1,7 +1,5 @@
-{% comment %} The Calendar page's months (manage/calendar.html, journeys/calendar.html, both looks; presenters.calendar_months): a grid
-   a month, Monday first, a dot on each date of the trip for each kind of plan on it. In the New look a date opens its day
-   panel there (js/itinerary.js); in the Original it goes to its plans in the list under the months, or (day_pages, the
-   planner) a date with nothing planned to its own page. {% endcomment %}
+{% comment %} The Calendar page's months (manage/calendar.html, journeys/calendar.html; presenters.calendar_months): a grid a month,
+   Monday first, a dot on each date of the trip for each kind of plan on it. A date opens its day panel there (js/itinerary.js). {% endcomment %}
 <ul class="cal-legend" aria-label="What the dots mean">
   {% for kind, label in kinds %}<li><i class="cal-dot cal-dot--{{ kind }}" aria-hidden="true"></i>{{ label }}</li>{% endfor %}
 </ul>
@@ -19,15 +17,7 @@
         <td class="cal__cell{% if not c.in_month %} is-other{% elif c.day %} is-trip{% else %} is-off{% endif %}{% if c.today %} is-today{% endif %}{% if c.kinds %} has-plans{% endif %}">
           {% if c.in_month and c.day %}
           {% with said=c.said|default:"nothing planned" %}
-          {% if look == "new" %}
           <button type="button" class="cal__day" id="cal-day-{{ c.day.number }}" data-open-day="{{ c.day.number }}" aria-controls="day-panel" aria-expanded="false" aria-label="{{ c.date|date:'l j F' }}, day {{ c.day.number }}{% if c.day.title %}, {{ c.day.title }}{% endif %}: {{ said }}" title="Day {{ c.day.number }}{% if c.day.title %} · {{ c.day.title }}{% endif %}{% if c.said %} · {{ c.said }}{% endif %}"><span class="cal__num">{{ c.date|date:"j" }}</span><span class="cal__dots" aria-hidden="true">{% for kind in c.kinds %}<i class="cal-dot cal-dot--{{ kind }}"></i>{% endfor %}</span></button>
-          {% elif c.kinds %}
-          <a class="cal__day" href="#cal-{{ c.day.number }}" aria-label="{{ c.date|date:'l j F' }}, day {{ c.day.number }}{% if c.day.title %}, {{ c.day.title }}{% endif %}: {{ said }}" title="Day {{ c.day.number }}{% if c.day.title %} · {{ c.day.title }}{% endif %} · {{ c.said }}"><span class="cal__num">{{ c.date|date:"j" }}</span><span class="cal__dots" aria-hidden="true">{% for kind in c.kinds %}<i class="cal-dot cal-dot--{{ kind }}"></i>{% endfor %}</span></a>
-          {% elif day_pages %}
-          <a class="cal__day" href="{% url 'manage:day' trip.pk c.date|date:'Y-m-d' %}" aria-label="{{ c.date|date:'l j F' }}, day {{ c.day.number }}: nothing planned" title="Day {{ c.day.number }}{% if c.day.title %} · {{ c.day.title }}{% endif %}"><span class="cal__num">{{ c.date|date:"j" }}</span></a>
-          {% else %}
-          <span class="cal__day" title="Day {{ c.day.number }}{% if c.day.title %} · {{ c.day.title }}{% endif %}"><span class="cal__num">{{ c.date|date:"j" }}</span><span class="visually-hidden">, day {{ c.day.number }}: nothing planned</span></span>
-          {% endif %}
           {% endwith %}
           {% elif c.in_month %}
           <span class="cal__day"><span class="cal__num">{{ c.date|date:"j" }}</span></span>

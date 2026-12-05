@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 {% load static %}
+{# The journey planner: the map is the page, the planner a drawer floating over it (js/journey.js, unchanged hooks). #}
 
 {% block title %}Journey planner · {{ site.name }}{% endblock %}
 {% block description %}Plan a trip by train, metro, tram, ferry and bus in Brisbane, Melbourne and Sydney, with live times, and find international routes such as China's trains.{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
 {% endblock %}
-{% block header_width %}container--app{% endblock %}
-{% block footer_width %}container--app{% endblock %}
+{% block body_class %}n-mapped n-journey{% endblock %}
 
 {% block content %}
-<div class="container container--app journey" data-journey
+<div class="n-trip journey" data-journey
      data-plan-url="{% url 'core:journey_plan' %}" data-nearby-url="{% url 'core:journey_nearby' %}" data-places-url="{% url 'core:journey_places' %}"
      data-stations-url="{% url 'core:journey_china_stations' %}" data-trains-url="{% url 'core:journey_china_trains' %}"{% if trips is not None %} data-add-url="{% url 'core:journey_add' %}"{% endif %}{% if flight_search %}
      data-airports-url="{% url 'core:journey_airports' %}" data-flights-url="{% url 'core:journey_flights' %}"{% endif %}>
   {% if trips is not None %}{% csrf_token %}{% endif %}{# staff only: visitors get no cookie #}
-  <section class="journey__panel" aria-labelledby="journey-title">
+  <section class="journey__panel n-drawer" aria-labelledby="journey-title" data-map-overlay data-light>
     <div class="journey__intro">
       <h1 id="journey-title">Journey planner</h1>
       <p class="muted">Trains, metro, trams, ferries and buses in Brisbane, Melbourne and Sydney with live times, and international routes.</p>
@@ -171,8 +171,8 @@
     </details>
   </section>
 
-  <div class="journey__map">
-    <div id="journey-map" class="map" role="region" aria-label="Map. Tap a spot to start or end there."></div>
+  <div class="journey__map n-stage">
+    <div id="journey-map" class="map" data-style-corner="topright" role="region" aria-label="Map. Tap a spot to start or end there."></div>
   </div>
 </div>
 {% endblock %}

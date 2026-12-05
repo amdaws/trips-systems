@@ -58,7 +58,7 @@ class TransportPageTests(PlannerCase):
 
     def test_the_count(self):
         page = self.get().content.decode()
-        self.assertIn("1 of 2 booked", page)
+        self.assertIn('<span class="n-figure">1<span class="n-booked__of">/2</span></span>', page)   # 1 of 2 booked
         self.assertIn("1 still to book", page)
         self.assertIn("1 train on sale now", page)
         self.assertIn('style="inline-size: 50%"', page)

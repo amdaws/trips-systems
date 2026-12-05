@@ -132,13 +132,12 @@ class HubTests(TestCase):
         for who in (hub(1, role="admin"), hub(2)):
             page = self.client.get(reverse("manage:dashboard"), headers=who).content.decode()
             self.assertIn('data-theme-attr="data-theme"', page)
-            self.assertNotIn('id="theme-toggle"', page)
-            self.assertNotIn('localStorage.getItem("theme")', page)
-            self.assertNotIn('class="avatar"', page)
+            self.assertNotIn('localStorage.getItem("theme")', page)   # the kit keeps the choice
+            self.assertNotIn('class="n-who"', page)   # who is signed in is the Hub's menu
             self.assertIn(f'href="{reverse("manage:dashboard")}"', page)
         # A visitor who is not signed in to the Hub keeps the planner's own switch.
         public = self.client.get(reverse("journeys:trip", args=[self.ann_trip.slug])).content.decode()
-        self.assertIn('id="theme-toggle"', public)
+        self.assertIn('data-scheme-choice="dark"', public)
         self.assertIn('localStorage.getItem("theme")', public)
 
     # ---------- bringing a planner database into the Hub ----------
@@ -164,5 +163,5 @@ class StandaloneTests(TestCase):
         self.assertEqual(self.client.get(reverse("manage:trip", args=[trip.pk])).status_code, 200)
         self.assertNotContains(self.client.get(reverse("journeys:trip", args=[trip.slug])), "hub-kit.js")
         page = self.client.get(reverse("manage:dashboard")).content.decode()
-        self.assertIn('id="theme-toggle"', page, "on its own server the planner keeps its light/dark switch")
-        self.assertIn('class="avatar"', page)
+        self.assertIn('data-scheme-choice="dark"', page, "on its own server the planner keeps its light/dark switch")
+        self.assertIn('class="n-who"', page)

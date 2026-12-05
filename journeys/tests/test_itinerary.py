@@ -23,7 +23,6 @@ class ItineraryTests(TestCase):
     def setUp(self):
         self.trip, self.places = sample_trip()
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
-        self.client.cookies["planner_look"] = "new"
         self.url = reverse("manage:trip", args=[self.trip.pk])
         self.day1 = self.trip.days.get(date=date(2027, 1, 1))
         self.train = Leg.objects.get(number="G388")
@@ -109,7 +108,7 @@ class ItineraryTests(TestCase):
         # Inside the panel the Hub's kit isn't loaded, so the page can't see the look chosen: it must not put the
         # look cookie "right" (deleting it) and fetch itself again in the Original look (5 Dec 2026).
         form = self.client.get(reverse("manage:item_create", args=[self.trip.pk]), {"panel": 1}).content.decode()
-        self.assertIn('if(r.hasAttribute("data-panel")){}else if(w!==h)', form)
+        self.assertNotIn("planner:look", form)   # one look since 5 Dec 2026: nothing to check
 
     def test_deleting_from_the_panel_comes_back_to_the_day(self):
         walk = Item.objects.get(title="Harbour walk")
@@ -159,7 +158,6 @@ class DayPanelStaysTests(TestCase):
         for day in (4, 5):
             self.trip.days.get_or_create(date=date(2027, 1, day))
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
-        self.client.cookies["planner_look"] = "new"
         self.url = reverse("manage:trip", args=[self.trip.pk])
         self.first = Stay.objects.get()
         Stay.objects.filter(pk=self.first.pk).update(name="Ritz-Carlton Hong Kong", check_in_time=time(15, 0), check_out_time=time(11, 0))
@@ -250,7 +248,6 @@ class DayMoveTests(TestCase):
     def setUp(self):
         self.trip, self.places = sample_trip()
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
-        self.client.cookies["planner_look"] = "new"
         self.day1 = self.trip.days.get(date=date(2027, 1, 1))
         self.url = reverse("manage:day_move", args=[self.trip.pk, "2027-01-01"])
         self.flight = Leg.objects.get(number="CX156")
@@ -340,7 +337,6 @@ class DayTitleTests(TestCase):
     def setUp(self):
         self.trip, self.places = sample_trip()
         self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
-        self.client.cookies["planner_look"] = "new"
         self.day1 = self.trip.days.get(date=date(2027, 1, 1))
         self.url = reverse("manage:day_title", args=[self.trip.pk, "2027-01-01"])
 

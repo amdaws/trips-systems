@@ -9,6 +9,10 @@ whatever Claude left empty. Without a key, or when Claude doesn't answer in time
 Only the owner's planner uses this, never a visitor's page. What's sent is the text of the page or
 confirmation (a confirmation can include names and booking numbers), never the trip itself. Each text
 is read once: ClaudeRead keeps the answer, so reviewing and then applying a confirmation costs one read.
+
+look_up asks Claude to find a place on the web instead (Anthropic's web search), for when the site won't show its
+page to the server (Trip.com, Booking.com, Klook…) or the page leaves gaps: only what the pages it finds say, kept
+like the reads, so each place is looked up once (about 2 to 3 US cents with Haiku: a few searches and their pages).
 """
 
 import base64
@@ -16,6 +20,7 @@ import hashlib
 import json
 import logging
 import re
+import urllib.parse
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -26,6 +31,17 @@ log = logging.getLogger(__name__)
 MAX_CHARS = 60_000  # a page's first 60,000 characters: the details come before the reviews and footers
 TIMEOUT = 25  # seconds: the web server gives a request 30, and the pattern readers are the fallback
 SHORTEST = 5  # seconds: with less time than this left in the request, Claude isn't asked
+WEB_SHORTEST = 12  # seconds: a web lookup takes about 10
+WEB_SEARCH = {"type": "web_search_20250305", "name": "web_search", "max_uses": 3}  # the version every current model takes
+WEB_ASK = {
+    "activity": "Find this sight, tour or ticket's details on the web: {what}. Fill in the form only from what the pages you find "
+                "say: its name, its name and street address in the local script, its street address, phone, email, opening hours, "
+                "and the adult ticket price with its currency. The description says only what the place is. Leave anything you "
+                "can't find empty.",
+    "stay": "Find this hotel or other stay's details on the web: {what}. Fill in the form only from what the pages you find say: "
+            "its name, its name and street address in the local script, its street address, phone, email, and its check-in and "
+            "check-out times. Leave the price empty: it depends on the dates. Leave anything you can't find empty.",
+}
 SYSTEM = (
     "You read travel booking pages and booking confirmations for a private trip planner, and fill in a form "
     "from them. Use only what the text says. When it doesn't state something, leave that field as an empty "
@@ -118,22 +134,25 @@ def _client(timeout=TIMEOUT):
     return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=timeout, max_retries=0)
 
 
-def _ask(content, output_format=None, max_tokens=4000, timeout=TIMEOUT, system=SYSTEM, think=True):
+def _ask(content, output_format=None, max_tokens=4000, timeout=TIMEOUT, system=SYSTEM, think=True, tools=None):
     """Claude's answer as text, or None when it declined or ran out of room. think=False turns Haiku's
     thinking off: a whole trip's review thinks for 30 seconds or more otherwise, past the request's time
-    (the other models can't turn it off, and keep it at low effort)."""
+    (the other models can't turn it off, and keep it at low effort). `tools`: Anthropic's own (web search),
+    which run on its side within the one request."""
     model = settings.CLAUDE_MODEL
     params = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": content}],
               "output_config": {"effort": "low", **({"format": output_format} if output_format else {})}}
+    if tools:
+        params["tools"] = tools
     if not model.startswith("claude-haiku"):  # Haiku has no server-side fallback; the others retry a decline on another model
         params.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
     elif not think:
         params["thinking"] = {"type": "disabled"}
     response = _client(timeout).beta.messages.create(**params)
-    if response.stop_reason in ("refusal", "max_tokens"):
+    if response.stop_reason in ("refusal", "max_tokens", "pause_turn"):
         log.warning("Claude didn't finish reading (%s)", response.stop_reason)
         return None
-    return next((block.text for block in response.content if block.type == "text"), None)
+    return "".join(block.text for block in response.content if block.type == "text") or None
 
 
 def _cached(kind, text, read, reuse=True):
@@ -188,6 +207,31 @@ def read(kind, text, hint="", timeout=TIMEOUT):
         return clean(kind, json.loads(answer)) if answer else None
 
     return _cached(kind, f"{hint}\n{text}", ask)
+
+
+def look_up(kind, name, city="", url="", timeout=TIMEOUT):
+    """What Claude finds on the web about a sight ("activity") or a stay ("stay") called `name` (in `city`;
+    `url` is the booking site's page it came from, which the server couldn't read): the read's fields, cleaned
+    (see clean); {} without a key, a name, an answer or the time (WEB_SHORTEST). A stay's price is left out:
+    what a room costs depends on the dates."""
+    name = " ".join(str(name or "").split())[:200]
+    if kind not in WEB_ASK or not enabled() or not name:
+        return {}
+    page = urllib.parse.urlsplit(str(url or ""))._replace(query="", fragment="").geturl() if url else ""   # no order numbers or trackers
+    what = name + (f", {' '.join(str(city).split())[:120]}" if city else "") + (f" (a booking site's page for it: {page[:300]})" if page else "")
+    content = WEB_ASK[kind].format(what=what)
+
+    def ask():
+        if timeout < WEB_SHORTEST:
+            log.warning("No time left for Claude to look up the %s", kind)
+            return None
+        answer = _ask(content, {"type": "json_schema", "schema": schema(kind)}, max_tokens=6000, timeout=timeout, tools=[WEB_SEARCH])
+        return clean(kind, json.loads(answer)) if answer else None
+
+    fields = dict(_cached(f"{kind}_web", content, ask))
+    if kind == "stay":
+        fields.pop("price", None), fields.pop("currency", None)
+    return fields
 
 
 def pdf_text(data):

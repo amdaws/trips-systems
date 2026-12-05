@@ -508,7 +508,8 @@
       var title = kind === "activity" ? form.querySelector("[name=title]") : null;
       if (title && title.value.trim()) body.title = title.value.trim();
       if (!(body.url || body.text || "").trim()) { status.textContent = fromLink ? "Paste a link first." : "Paste the page text first."; return; }
-      status.textContent = fromLink ? "Reading the page…" : "Reading the text…";
+      // Claude may look the place up on the web too, which takes 10 seconds or so.
+      status.textContent = (fromLink ? "Reading the page…" : "Reading the text…") + (box.hasAttribute("data-claude") ? " (with Claude, up to half a minute)" : "");
       fetch(box.dataset.url, {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
@@ -522,7 +523,8 @@
           } else {
             markFromLink(body.url || "pasted page text");
             status.textContent = fill(result);
-            if (result.note && fromLink) box.querySelector("details").open = true;  // the page text gives the rest
+            // the page text gives the rest (not when Claude found it on the web instead)
+            if (result.note && fromLink && !(result.looked_up && result.looked_up.length)) box.querySelector("details").open = true;
           }
         })
         .catch(function () { status.textContent = "Couldn't read that. Try pasting the page text instead."; });

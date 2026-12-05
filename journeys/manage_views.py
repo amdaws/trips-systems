@@ -206,7 +206,8 @@ def refresh_details(request, pk, kind, plan_pk):
 def _form_page(request, trip, tab, form, title, back, delete_url=None, extra=None, template="manage/form.html"):
     if delete_url and request.GET.get("panel") and request.GET.get("next"):   # opened in the itinerary's day panel
         delete_url += "?" + urllib.parse.urlencode({"panel": 1, "next": _next_url(request, back)})
-    return render(request, template, _context(trip, tab, form=form, title=title, back=back, delete_url=delete_url, **(extra or {})))
+    return render(request, template, _context(trip, tab, form=form, title=title, back=back, delete_url=delete_url,
+                                              claude=claude_read.enabled(), **(extra or {})))
 
 
 def _next_url(request, default):
@@ -725,7 +726,7 @@ def api_activity_extract(request, pk):
         return JsonResponse({"error": str(exc)}, status=422)
     place = result["place"]
     return JsonResponse({"fields": result["fields"], "place": place_json(place) if place else None, "missing": result["missing"],
-                         "note": result.get("note", "")})
+                         "note": result.get("note", ""), "looked_up": result.get("looked_up", [])})
 
 
 @staff_required
@@ -1483,7 +1484,8 @@ def api_stay_extract(request, pk):
         return JsonResponse({"error": str(exc)}, status=422)
     return JsonResponse({"fields": result["fields"], "missing": result["missing"],
                          "city": place_json(result["city"]) if result["city"] else None,
-                         "location": place_json(result["location"]) if result["location"] else None})
+                         "location": place_json(result["location"]) if result["location"] else None,
+                         "note": result.get("note", ""), "looked_up": result.get("looked_up", [])})
 
 
 @staff_required

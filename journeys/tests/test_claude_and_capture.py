@@ -179,7 +179,7 @@ class SendToTripsTests(PlannerCase):
         fields = data["fields"]
         self.assertEqual((fields["read_by"], fields["name"], fields["address"]), ("claude", reply["name"], reply["address"]))
         self.assertEqual((fields["amount"], fields["currency"], fields["price_is_total"]), ("640", "CNY", True))
-        sent = client.beta.messages.create.call_args.kwargs["messages"][0]["content"]
+        sent = client.beta.messages.create.call_args_list[0].kwargs["messages"][0]["content"]   # then a web lookup, for its phone
         self.assertIn("Opening Hours", sent)
         self.assertIn("au.trip.com", sent)  # where it came from
 
@@ -277,7 +277,8 @@ class FetchedLinkTests(PlannerCase):
         make_client.assert_called_once_with(13.0)  # its 25 seconds, less the 12 the fetch took
 
     def test_no_time_left_keeps_the_patterns(self):
-        with clock(100.0, 122.0), mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked Claude")), \
+        # 22 seconds of fetching leave 3 for Claude's read and then its web lookup (for the phone): too little for either
+        with clock(100.0, 122.0, 122.0), mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked Claude")), \
                 mock.patch("journeys.activity_import.fetch_page", return_value=MUSEUM_PAGE), self.no_map_search(), \
                 self.assertLogs("journeys.claude_read", "WARNING"):
             fields = link_details.read_activity(self.trip, LINK)["fields"]
@@ -291,3 +292,119 @@ class FetchedLinkTests(PlannerCase):
             fields = link_details.read_activity(self.trip, LINK)["fields"]
         self.assertNotIn("read_by", fields)
         self.assertEqual(fields["address"], "11 Nicholson St, Carlton VIC 3053")
+
+
+REED_FLUTE = "https://au.trip.com/travel-guide/attraction/guilin/reed-flute-cave-75890/?locale=en-AU&curr=AUD"
+ON_THE_WEB = {"name": "Reed Flute Cave", "address": "No. 1 Ludi Road, Xiufeng District, Guilin", "name_local": "芦笛岩",
+              "address_local": "桂林市秀峰区芦笛路1号", "city": "Guilin", "phone": "+86 773 2695075", "email": "", "price": "90",
+              "currency": "CNY", "price_per_person": True, "opening_hours": "Daily 07:30–18:00",
+              "description": "A karst cave lit in colour, north-west of central Guilin."}
+
+
+@KEY
+class WebLookupTests(PlannerCase):
+    """When the site won't show its page to the server (or the page leaves gaps), Claude looks the place up on
+    the web by its name (claude_read.look_up) and fills only what's still empty."""
+
+    def no_map_search(self):
+        return mock.patch("journeys.link_details.geocode.search", return_value=[])
+
+    def turned_away(self):
+        return mock.patch("journeys.activity_import.fetch_page", side_effect=stay_import.BlockedError("blocked"))
+
+    def test_a_tripcom_sight_is_looked_up_on_the_web(self):
+        patch, client = claude(answer(ON_THE_WEB))
+        with patch, self.turned_away(), self.no_map_search():
+            data = link_details.read_activity(self.trip, REED_FLUTE, day=self.day)
+        fields = data["fields"]
+        self.assertEqual((fields["name"], fields["city"]), ("Reed Flute Cave", "Guilin"))   # from the link
+        self.assertEqual((fields["name_local"], fields["opening_hours"], fields["phone"]), ("芦笛岩", "Daily 07:30–18:00", "+86 773 2695075"))
+        self.assertEqual((fields["amount"], fields["currency"]), ("90", "CNY"))
+        self.assertEqual(data["missing"], [])
+        self.assertIn("Trip.com doesn't let the server read its pages, so Claude looked up the", data["note"])
+        self.assertIn("opening hours", data["looked_up"])
+        call = client.beta.messages.create.call_args.kwargs
+        self.assertEqual(call["tools"][0]["type"], "web_search_20250305")
+        self.assertIn("Reed Flute Cave, Guilin", call["messages"][0]["content"])
+        self.assertIn("reed-flute-cave-75890/)", call["messages"][0]["content"])   # the page, without its query string
+        self.assertNotIn("curr=AUD", call["messages"][0]["content"])
+        # Looked up once: the form's Fill in and the plan's save ask the same question.
+        with mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked again")), self.turned_away(), self.no_map_search():
+            self.assertEqual(link_details.read_activity(self.trip, REED_FLUTE)["fields"]["phone"], "+86 773 2695075")
+
+    def test_the_page_wins_over_the_web(self):
+        page = MUSEUM_PAGE  # the address, hours and price, but no phone
+        reply = dict(MUSEUM, address="Somewhere else entirely", phone="13 11 02", opening_hours="Daily 10:00–16:00", price="99")
+        patch, client = claude(answer({}), answer(reply))   # Claude reads the page and finds nothing more; the web gives the phone
+        with patch, mock.patch("journeys.activity_import.fetch_page", return_value=page), self.no_map_search():
+            data = link_details.read_activity(self.trip, LINK)
+        fields = data["fields"]
+        self.assertEqual((fields["address"], fields["phone"]), ("11 Nicholson St, Carlton VIC 3053", "13 11 02"))   # the page's, the web's
+        self.assertNotIn("address", data["looked_up"])
+        self.assertIn("phone", data["looked_up"])
+        self.assertIn("The page didn't give them, so Claude looked up the", data["note"])
+        self.assertEqual(client.beta.messages.create.call_count, 2)
+
+    def test_a_complete_page_isnt_looked_up(self):
+        patch, client = claude(answer(MUSEUM))
+        with patch, mock.patch("journeys.activity_import.fetch_page", return_value=MUSEUM_PAGE), self.no_map_search():
+            data = link_details.read_activity(self.trip, LINK)
+        self.assertEqual((client.beta.messages.create.call_count, data["looked_up"], data["note"]), (1, [], ""))
+
+    def test_a_booking_com_stay_gets_its_times_but_not_a_price(self):
+        reply = {"name": "Example Hotel Guilin", "address": "8 Example Road, Guilin", "name_local": "桂林示例酒店", "address_local": "",
+                 "city": "Guilin", "phone": "+86 773 0000000", "email": "", "price": "480", "currency": "CNY",
+                 "check_in_time": "14:00", "check_out_time": "12:00"}
+        patch, _client = claude(answer(reply))
+        with patch, self.no_map_search():
+            data = link_details.read_stay("https://www.booking.com/hotel/cn/example-hotel-guilin.en-gb.html?checkin=2027-01-02&checkout=2027-01-04")
+        fields = data["fields"]
+        self.assertEqual((fields["check_in_time"], fields["check_out_time"], fields["phone"]), ("14:00", "12:00", "+86 773 0000000"))
+        self.assertEqual(fields["check_in_date"].isoformat(), "2027-01-02")   # from the link, as before
+        self.assertNotIn("amount", fields)   # a room's price depends on the dates
+        self.assertIn("booking.com doesn't let the server read its pages", data["note"])
+
+    def test_no_name_no_lookup(self):
+        with mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked Claude")), self.turned_away(), \
+                self.assertRaises(stay_import.BlockedError):
+            link_details.read_activity(self.trip, "https://au.trip.com/things-to-do/detail/36394123/")
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_without_a_key_the_link_is_all(self):
+        with mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked Claude")), self.turned_away(), self.no_map_search():
+            data = link_details.read_activity(self.trip, REED_FLUTE)
+        self.assertEqual((data["fields"]["name"], data["looked_up"]), ("Reed Flute Cave", []))
+        self.assertIn("use Send to Trips", data["note"])
+
+    def test_refresh_details_fills_a_planned_sight(self):
+        item = Item.objects.create(day=self.day, title="Reed Flute Cave", links=REED_FLUTE, status="planned")
+        patch, _client = claude(answer(ON_THE_WEB))
+        with patch, self.turned_away(), self.no_map_search():
+            filled, missing, error = link_details.refresh(item)
+        item.refresh_from_db()
+        self.assertEqual(error, "")
+        self.assertEqual((item.opening_hours, item.phone, item.name_local), ("Daily 07:30–18:00", "+86 773 2695075", "芦笛岩"))
+        self.assertIn("opening hours", filled)
+        self.assertIn("Claude looked up", item.details_note)
+
+    def test_the_form_says_so(self):
+        page = self.client.get(reverse("manage:item_create", args=[self.trip.pk])).content.decode()
+        self.assertIn("data-claude", page)
+        self.assertIn("Claude then looks the place up on the web", page)
+
+
+class StructuredDataTests(TestCase):
+    def test_claude_gets_the_pages_schema_org_data(self):
+        page = ('<html><head><title>Example Museum</title><script type="application/ld+json">{"@type": "Museum",\n  "telephone": '
+                '"+61 3 0000 0000", "openingHours": "Mo-Su 09:00-17:00"}</script></head><body>Example Museum</body></html>')
+        words = link_details.page_words(page)
+        self.assertIn('"telephone": "+61 3 0000 0000"', words)
+        self.assertIn("structured data", words)
+        self.assertLess(words.index("telephone"), words.rindex("Example Museum"))   # before the page's text
+
+    def test_an_unclosed_script_is_quick(self):
+        import time
+        page = '<script type="application/ld+json">' * 50_000
+        began = time.monotonic()
+        self.assertEqual(link_details.structured_data(page), "")
+        self.assertLess(time.monotonic() - began, 1)

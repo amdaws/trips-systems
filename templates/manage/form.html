@@ -23,7 +23,7 @@
 {% endif %}
 
 {% if stay_import or activity_import or leg_import %}
-<div class="card card--flat stack" style="--stack: var(--space-2xs)" data-new="{% if creating %}1{% endif %}" data-page-import="{% if stay_import %}stay{% elif leg_import %}leg{% else %}activity{% endif %}"
+<div class="card card--flat stack" style="--stack: var(--space-2xs)" data-new="{% if creating %}1{% endif %}" data-page-import="{% if stay_import %}stay{% elif leg_import %}leg{% else %}activity{% endif %}"{% if claude %} data-claude{% endif %}
      data-url="{% if stay_import %}{% url 'manage:api_stay_extract' trip.pk %}{% elif leg_import %}{% url 'manage:api_leg_extract' trip.pk %}{% else %}{% url 'manage:api_activity_extract' trip.pk %}{% endif %}">
   {% if stay_import %}
   <label for="import-link"><strong>Fill from a hotel link</strong> <span class="muted small">Paste the property's page from Trip.com, Booking.com, Tripadvisor, Klook or its own website. A Booking.com link with your dates fills them in too.</span></label>
@@ -36,7 +36,11 @@
     <input id="import-link" class="input" type="url" style="flex: 1 1 20rem" placeholder="{% if stay_import %}https://au.trip.com/hotels/…{% elif leg_import %}https://au.trip.com/things-to-do/detail/…{% else %}https://www.openstreetmap.org/…{% endif %}">
     <button type="button" class="btn btn--primary" data-page-fill="link">Fill in</button>
   </div>
+  {% if claude and not leg_import %}
+  <p class="small muted">Trip.com, Booking.com, Klook and some other sites won't show their pages to the planner's server: Claude then looks the place up on the web by its name, and says which details came from there. For the page exactly as you see it, click <a href="{% url 'manage:capture' %}">Send to Trips</a> on it in your browser.</p>
+  {% else %}
   <p class="small muted">Trip.com and some other sites won't show their pages to the planner's server: on the page in your browser, click <a href="{% url 'manage:capture' %}">Send to Trips</a> instead.</p>
+  {% endif %}
   <details>
     <summary class="small">Site won't let it read the page? Paste the page text instead</summary>
     <div class="stack" style="--stack: var(--space-2xs); margin-top: .5rem">

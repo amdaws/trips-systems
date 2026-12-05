@@ -104,9 +104,9 @@
 
   frame.addEventListener("load", function () {
     copyScheme();
-    try {   // a link inside a form that leads elsewhere in the planner: go there, as the whole page
+    try {   // a link inside a form that leads elsewhere in the planner (no ?panel=1 any more): go there, as the whole page
       var where = frame.contentWindow.location;
-      if (where.href !== "about:blank" && !frame.contentDocument.documentElement.hasAttribute("data-panel") && where.pathname.indexOf("/panel-done/") < 0) {
+      if (where.href !== "about:blank" && !new URLSearchParams(where.search).has("panel") && where.pathname.indexOf("/panel-done/") < 0) {
         window.location.assign(where.href);
       }
     } catch (e) { /* another site's page: leave it */ }

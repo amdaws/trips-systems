@@ -39,6 +39,7 @@
   }
 
   window.addEventListener("storage", function (event) {   // another tab, or the account's copy from another device
+    if (root.hasAttribute("data-panel")) return;   // a form in the itinerary's day panel: its page follows the choice, not it
     if (event.key !== null && !/(^|:)planner:look$/.test(event.key)) return;
     var saved = null;
     try { saved = localStorage.getItem(KEY); } catch (e) { /* as above */ }

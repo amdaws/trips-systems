@@ -105,6 +105,12 @@ class ItineraryTests(TestCase):
         self.assertContains(back, f'data-back="{self.url}?day=1"')
         self.assertContains(self.client.get(self.url + "?day=1"), 'data-open="1"')  # the day opens again
 
+    def test_a_form_in_the_panel_keeps_the_look(self):
+        # Inside the panel the Hub's kit isn't loaded, so the page can't see the look chosen: it must not put the
+        # look cookie "right" (deleting it) and fetch itself again in the Original look (5 Dec 2026).
+        form = self.client.get(reverse("manage:item_create", args=[self.trip.pk]), {"panel": 1}).content.decode()
+        self.assertIn('if(r.hasAttribute("data-panel")){}else if(w!==h)', form)
+
     def test_deleting_from_the_panel_comes_back_to_the_day(self):
         walk = Item.objects.get(title="Harbour walk")
         done = reverse("manage:panel_done", args=[self.trip.pk]) + "?day=1"

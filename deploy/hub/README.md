@@ -90,6 +90,24 @@ the bookings inbox under that trip, for review as any import; `name+anything@` r
 - The planner's one receiving address (`inbound/email/<token>/`, for Mailgun or a Cloudflare Worker) still works as before.
   In Hub mode the bookings inbox no longer shows it: the mail service is set up on the server.
 
+## Booking emails read from someone's mailbox (n8n)
+
+Instead of forwarding, a workflow can read a person's own mailbox and pass booking emails on. The Hub's n8n has one,
+*Trip Planner: booking emails from travel sites* (5 Dec 2026): every 10 minutes it takes new Outlook emails from travel
+sites (Trip.com, Booking.com, Klook, Agoda, Airbnb, Expedia, airlines, 12Go and others) whose subject looks like a
+booking, a change or a cancellation and not an advert, downloads each whole email from Microsoft Graph (attachments
+included) and posts it to `inbound/email/` (no token in the address) on the Hub's own network:
+
+- the raw email as the body, whatever its Content-Type;
+- `Authorization: Bearer <INBOUND_EMAIL_TOKEN>`, kept in n8n as a credential ("Trip Planner inbox"), not in the workflow;
+- `X-Inbound-Owner`: the Hub email address of the person whose mailbox it is; it goes into their Bookings inbox,
+  matched to one of their trips, with its real sender (booking.com) kept;
+- `Host: app.127.technology` (the planner accepts only its own site name).
+
+The answer is JSON: `ok`, `duplicate` (that inbox already has this email: re-runs add nothing), `empty`, or `ignored`
+(nobody here signs in with that address). A wrong or missing token is a 404. Nothing is added to a trip until its owner
+confirms it in the Bookings inbox, which is also the safeguard against a forged "booking" email that passes the filter.
+
 ## The database: MySQL on the Hub's server
 
 Since 28 Nov 2026 the planner's database inside the Hub is MySQL: its own database, `planner`, on the Hub's MySQL

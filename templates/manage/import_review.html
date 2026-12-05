@@ -22,22 +22,34 @@
     {% if not chosen_trip %}<option value="">Choose a trip…</option>{% endif %}
     {% for t in trips %}<option value="{{ t.pk }}"{% if chosen_trip and t.pk == chosen_trip.pk %} selected{% endif %}>{{ t.title }} ({{ t.start_date|date:"M Y" }})</option>{% endfor %}
   </select>
-  <button class="btn btn--small" type="submit">Use this trip</button>
+  <label for="kind-select"><strong>What is it?</strong></label>
+  <select id="kind-select" name="kind" class="input" style="width: auto">
+    {% for value, label in review_kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn--small" type="submit">Use these</button>
 </form>
 
+{% comment %} Every detail can be typed over, or filled in where nothing was read (manage_views._typed_edits): what was typed
+   is kept on the booking and used when it is added; Save changes keeps it without adding. Tick Use for what to add. {% endcomment %}
 <form method="post" class="form stack">
   {% csrf_token %}
   {% if chosen_trip %}<input type="hidden" name="trip" value="{{ chosen_trip.pk }}">{% endif %}
   <div class="table-wrap">
-    <table class="table">
-      <thead><tr><th>Use</th><th>Detail</th><th>Found in the confirmation</th><th>{% if kind == "activity" %}On the activity now{% elif kind == "transfer" %}On the transport now{% else %}On the stay now{% endif %}</th></tr></thead>
+    <table class="table review-table">
+      <thead><tr><th>Use</th><th>Detail</th><th>Found in the confirmation <span class="muted small">(edit as needed)</span></th><th>{% if kind == "activity" %}On the activity now{% elif kind == "transfer" %}On the transport now{% else %}On the stay now{% endif %}</th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
-          <td>{% if row.value %}<input type="checkbox" name="fields" value="{{ row.key }}" checked aria-label="Use {{ row.label }}">{% endif %}</td>
-          <td>{{ row.label }}</td>
-          <td>{% if row.value %}{{ row.value }}{% else %}<span class="muted">not found</span>{% endif %}</td>
-          <td class="muted">{{ row.current }}</td>
+          <td><input type="checkbox" name="fields" value="{{ row.key }}"{% if row.value %} checked{% endif %} aria-label="Use {{ row.label }}"></td>
+          <td><label for="value-{{ row.key }}">{{ row.label }}</label></td>
+          <td class="review-value">
+            {% if row.type == "date" %}<input id="value-{{ row.key }}" class="input" type="date" name="value_{{ row.key }}" value="{{ row.raw }}" data-review-value>
+            {% elif row.type == "time" %}<input id="value-{{ row.key }}" class="input review-value__time" type="text" inputmode="numeric" placeholder="HH:MM" name="value_{{ row.key }}" value="{{ row.raw }}" data-time-24 data-review-value>
+            {% elif row.type == "long" %}<textarea id="value-{{ row.key }}" class="input" rows="2" name="value_{{ row.key }}" data-review-value{% if not row.value %} placeholder="Not found: type it in"{% endif %}>{{ row.raw }}</textarea>
+            {% else %}<input id="value-{{ row.key }}" class="input" type="text" name="value_{{ row.key }}" value="{{ row.raw }}" data-review-value{% if not row.value %} placeholder="Not found: type it in"{% endif %}>{% endif %}
+            {% if row.edited %}<span class="small muted review-value__read">Changed by you · read as: {{ row.read|default:"nothing" }}</span>{% endif %}
+          </td>
+          <td class="muted review-table__now">{% if row.current %}<span class="review-table__now-label">{% if kind == "activity" %}On the activity now{% elif kind == "transfer" %}On the transport now{% else %}On the stay now{% endif %}: </span>{{ row.current }}{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -53,9 +65,7 @@
     <label class="check"><input type="radio" name="target" value="new"{% if not target %} checked{% endif %}> {% if kind == "activity" %}Add it as a new activity{% else %}Add it as new transport{% endif %}{% if found.activity_date %} on {{ found.activity_date|date:"D j M" }}{% endif %}</label>
     <label class="check"><input type="radio" name="target" value=""> None of these</label>
   </fieldset>
-  {% if found.amount %}
-  <label class="check"><input type="checkbox" name="budget" value="1" checked> Record {{ found.currency }} {{ found.amount }} as paid (as a new budget line)</label>
-  {% endif %}
+  {% include "manage/_review_budget.html" with note="as a new budget line" %}
   {% elif chosen_trip %}
   <fieldset class="card card--flat stack" style="--stack: var(--space-2xs)">
     <legend class="small" style="font-weight: 600">Which stay is this?</legend>
@@ -65,9 +75,7 @@
     <label class="check"><input type="radio" name="stay" value="new"{% if not stay %} checked{% endif %}> Create a new stay</label>
     <label class="check"><input type="radio" name="stay" value=""> It's not a stay (e.g. a flight or train)</label>
   </fieldset>
-  {% if found.amount %}
-  <label class="check"><input type="checkbox" name="budget" value="1" checked> Record {{ found.currency }} {{ found.amount }} as paid{% if budget_item %} on the budget line "{{ budget_item }}"{% else %} (as a new budget line){% endif %}</label>
-  {% endif %}
+  {% if budget_item %}{% include "manage/_review_budget.html" with note=budget_item %}{% else %}{% include "manage/_review_budget.html" with note="as a new budget line" %}{% endif %}
   {% if legs %}
   <label class="check"><input type="checkbox" name="legs" value="1" checked> Mark as booked: {% for leg in legs %}{{ leg }}{% if not forloop.last %}, {% endif %}{% endfor %}</label>
   {% endif %}
@@ -77,6 +85,7 @@
 
   <div class="btn-row">
     <button class="btn btn--primary" type="submit" name="action" value="apply"{% if not chosen_trip %} disabled{% endif %}>Add to trip</button>
+    {% if record.status == "new" %}<button class="btn" type="submit" name="action" value="save">Save changes</button>{% endif %}
     {% if record.status == "new" %}<button class="btn btn--danger" type="submit" name="action" value="dismiss">Dismiss</button>{% endif %}
   </div>
 </form>

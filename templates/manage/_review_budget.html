@@ -1,0 +1,8 @@
+{% comment %} A booking under review: record what it cost on the trip's budget (manage/import_review.html). The amount and currency
+   can be typed over, or typed in where none was read; note says where it goes. {% endcomment %}
+<div class="cluster review-budget">
+  <label class="check"><input type="checkbox" name="budget" value="1"{% if found.amount %} checked{% endif %} data-review-budget> Record</label>
+  <input class="input review-budget__currency" type="text" name="value_currency" value="{{ found.currency|default:'AUD' }}" maxlength="3" aria-label="Currency" data-review-value>
+  <input class="input review-budget__amount" type="text" inputmode="decimal" name="value_amount" value="{{ found.amount|default:'' }}" placeholder="0.00" aria-label="Amount paid" data-review-value>
+  <span>as paid ({% if note == "as a new budget line" %}{{ note }}{% else %}on the budget line "{{ note }}"{% endif %})</span>
+</div>

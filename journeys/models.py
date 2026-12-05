@@ -979,6 +979,11 @@ class BookingImport(models.Model):
     item = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name="imports", verbose_name="activity")
     link = models.URLField(max_length=500, blank=True, help_text="The confirmation link it was read from.")
     file = models.FileField(upload_to="imports/%Y/%m/", blank=True, help_text="The uploaded confirmation, kept for View confirmation.")
+    edits = models.JSONField(
+        default=dict, blank=True,
+        help_text="What the reviewer typed over what was read from the confirmation ({detail: value}, dates as YYYY-MM-DD, "
+                  "times as HH:MM), and 'kind' if they said it is a stay, an activity or transport.",
+    )
 
     class Meta:
         ordering = ["-received_at"]

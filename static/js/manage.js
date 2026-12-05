@@ -775,3 +775,17 @@
     next();
   }
 })();
+
+/* A booking under review (templates/manage/import_review.html): typing a detail in ticks its Use box, and typing an amount
+   ticks Record, so what you type is what gets added (Aaron, 5 Dec 2026). */
+(function () {
+  "use strict";
+
+  document.addEventListener("input", function (event) {
+    var field = event.target.closest && event.target.closest("[data-review-value]");
+    if (!field || !field.value.trim()) return;
+    var row = field.closest("tr");
+    var use = row ? row.querySelector("input[name=fields]") : field.closest(".review-budget") && field.closest(".review-budget").querySelector("[data-review-budget]");
+    if (use && (row || field.name === "value_amount")) use.checked = true;
+  });
+})();

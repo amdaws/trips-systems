@@ -82,7 +82,8 @@ class ImportFlowTests(TestCase):
         self.assertNotIn("4321", record.text)
         review = self.client.get(reverse("manage:import_review", args=[record.pk]))
         self.assertContains(review, "matches the dates")
-        self.assertContains(review, "AUD 387.14")
+        self.assertContains(review, 'name="value_currency" value="AUD"')
+        self.assertContains(review, 'name="value_amount" value="387.14"')   # the amount, in a box to type over
         self.client.post(reverse("manage:import_review", args=[record.pk]), {
             "action": "apply", "trip": self.trip.pk, "stay": self.stay.pk, "budget": "1",
             "fields": ["booking_ref", "name", "address", "phone", "email", "check_in_time", "check_out_time", "room"],

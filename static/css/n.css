@@ -1932,3 +1932,22 @@ button.cal__day:focus-visible, a.cal__day:focus-visible { outline: 2px solid var
 /* The Bookings inbox: a booking waiting for review, its tick box beside it (templates/manage/imports.html). */
 .import-row__what { display: flex; align-items: baseline; gap: 0.6rem; min-inline-size: 0; }
 .import-row__what .bulk-check { flex: none; transform: translateY(0.1em); }
+
+/* A booking under review: each detail as a box to type over (templates/manage/import_review.html). */
+.review-value { min-inline-size: 14rem; }
+.review-value .input { inline-size: 100%; }
+.review-value .review-value__time { max-inline-size: 7rem; }
+.review-value__read { display: block; margin-block-start: 0.3rem; }
+.review-budget { align-items: center; }
+.review-budget .review-budget__currency { inline-size: 4.5rem; text-transform: uppercase; }
+.review-budget .review-budget__amount { inline-size: 8rem; }
+.review-table__now-label { display: none; }
+@media (max-width: 40rem) {   /* a phone: each detail stacked, its tick and name, then its box */
+  .review-table thead { display: none; }
+  .review-table tr { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: 0.35rem 0.5rem; padding: 0.7rem 0.75rem; box-shadow: inset 0 -1px 0 rgb(128 128 128 / 0.22); }
+  .review-table td { display: block; padding: 0; border: 0; }
+  .review-table td.review-value { grid-column: 1 / -1; min-inline-size: 0; }
+  .review-table td.review-table__now { grid-column: 1 / -1; }
+  .review-table td.review-table__now:empty { display: none; }
+  .review-table__now-label { display: inline; }
+}

@@ -619,7 +619,7 @@ def panel_done(request, pk):
     return render(request, "manage/panel_done.html", {"back": back, "day": day if day.isdigit() else ""})
 
 
-def _import_review_other(request, record, trips, trip, found, kind):
+def _import_review_other(request, record, trips, trip, found, kind, read):
     """Reviewing an activity or transfer booking (Klook, Viator): add it to an activity or road leg."""
     target = (booking_import.match_activity if kind == "activity" else booking_import.match_transfer)(trip, found)
     if trip and kind == "activity":
@@ -684,18 +684,14 @@ def _import_review_other(request, record, trips, trip, found, kind):
         messages.success(request, f"Added to the trip: {chosen}." if chosen else "Marked as done; nothing was changed.")
         return redirect("manage:activities" if kind == "activity" else "manage:legs", trip.pk)
 
-    def show(value):
-        if hasattr(value, "strftime"):
-            return value.strftime("%a %-d %b %Y") if hasattr(value, "year") else value.strftime("%H:%M")
-        return value or ""
-
-    rows = []
-    for key, label in ACTIVITY_FIELDS if kind == "activity" else TRANSFER_FIELDS:
+    def current(key):
         attr = CURRENT[kind].get(key)
-        rows.append({"key": key, "label": label, "value": show(found.get(key)), "current": show(getattr(target, attr, None)) if target and attr else ""})
+        return _show(getattr(target, attr, None)) if target and attr else ""
+
+    rows = _review_rows(ACTIVITY_FIELDS if kind == "activity" else TRANSFER_FIELDS, found, read, record.edits or {}, current)
     return render(request, "manage/import_review.html", {
         "record": record, "found": found, "rows": rows, "chosen_trip": trip, "trips": trips, "kind": kind,
-        "target": target, "candidates": candidates, "legs": [],
+        "target": target, "candidates": candidates, "legs": [], "review_kinds": REVIEW_KINDS,
     })
 
 
@@ -1138,6 +1134,94 @@ CURRENT = {  # what each detail is called on the activity or leg it's added to
 
 
 CONFIRM_KINDS = {"stay": (Stay, "trip", "stays"), "leg": (Leg, "trip", "legs"), "item": (Item, "day__trip", "activities")}
+
+# Editing a booking under review (Aaron, 5 Dec 2026): every detail read from the confirmation can be typed over (or filled
+# in), and what it is (a stay, an activity, transport) changed; what was typed is kept on the booking (BookingImport.edits)
+# and wins over what was read, on the page and when it is added to the trip.
+REVIEW_KINDS = [("stay", "A hotel or other stay"), ("activity", "An activity or tour"), ("transfer", "Transport")]
+REVIEW_DATES = {"check_in_date", "check_out_date", "activity_date"}
+REVIEW_TIMES = {"check_in_time", "check_out_time", "start_time"}
+REVIEW_LONG = {"title", "address", "address_local", "meeting_point", "special_requests"}
+REVIEW_LABELS = {key: label for fields in (IMPORT_FIELDS, ACTIVITY_FIELDS, TRANSFER_FIELDS) for key, label in fields} | {"amount": "Amount paid", "currency": "Currency"}
+
+
+def _show(value):
+    """A detail as the review page shows it: 'Thu 11 Feb 2027', '17:55', or the text."""
+    if hasattr(value, "strftime"):
+        return value.strftime("%a %-d %b %Y") if hasattr(value, "year") else value.strftime("%H:%M")
+    return value or ""
+
+
+def _with_edits(found, edits):
+    """What was read from a confirmation, with every detail the review page shows (empty where nothing was read) and
+    what the reviewer typed over it (BookingImport.edits)."""
+    for key in REVIEW_LABELS:
+        found.setdefault(key, None if key in REVIEW_DATES or key == "amount" else "")
+    for key, value in (edits or {}).items():
+        if key not in REVIEW_LABELS:
+            continue
+        if key in REVIEW_DATES:
+            try:
+                found[key] = date.fromisoformat(value) if value else None
+            except (TypeError, ValueError):
+                pass
+        elif key == "amount":
+            found[key] = value or None
+        else:
+            found[key] = value
+    return found
+
+
+def _typed_edits(request):
+    """The details typed on the review page (value_<detail>), checked: ({detail: value}, [what's wrong])."""
+    edits, problems = {}, []
+    for key, label in REVIEW_LABELS.items():
+        if f"value_{key}" not in request.POST:
+            continue
+        value = request.POST[f"value_{key}"].strip()
+        if value and key in REVIEW_DATES:
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                problems.append(f"{label}: give a date.")
+                continue
+        elif value and key in REVIEW_TIMES:
+            clock = re.fullmatch(r"([01]?\d|2[0-3])[:.]?([0-5]\d)", value)
+            if not clock:
+                problems.append(f"{label}: give a 24-hour time, like 14:30.")
+                continue
+            value = f"{int(clock[1]):02d}:{clock[2]}"
+        elif value and key == "amount":
+            try:
+                amount = Decimal(value.replace(",", ""))
+            except ArithmeticError:
+                amount = None
+            if amount is None or not amount.is_finite() or amount <= 0:
+                problems.append(f"{label}: give an amount, like 354.66.")
+                continue
+            value = f"{amount:.2f}"
+        elif key == "currency":
+            value = re.sub(r"[^A-Za-z]", "", value).upper()[:3]
+        else:
+            value = value[:500]
+        edits[key] = value
+    return edits, problems
+
+
+def _review_rows(fields, found, read, edits, current=lambda key: ""):
+    """The review table: each detail, what it is now (as read, or as typed), its kind of box, and what was read under a
+    detail that was typed over."""
+    rows = []
+    for key, label in fields:
+        value = found.get(key)
+        edited = key in edits and _show(read.get(key)) != _show(value)
+        rows.append({
+            "key": key, "label": label, "value": _show(value), "current": current(key),
+            "raw": value.isoformat() if key in REVIEW_DATES and value else (value or "") if key not in REVIEW_DATES else "",
+            "type": "date" if key in REVIEW_DATES else "time" if key in REVIEW_TIMES else "long" if key in REVIEW_LONG else "text",
+            "edited": edited, "read": _show(read.get(key)) if edited else "",
+        })
+    return rows
 CONFIRM_TABS = {"stays": "stays", "legs": "transport", "activities": "activities"}
 LEG_FIELDS = [("booking_ref", "Booking number"), ("start_time", "Departure or pick-up time"), ("travellers", "Travellers")]
 CONFIRM_FIELDS = {"stay": IMPORT_FIELDS, "item": ACTIVITY_FIELDS, "leg": LEG_FIELDS}
@@ -1346,15 +1430,30 @@ def import_restore(request, import_pk):
 def import_review(request, import_pk):
     record = get_object_or_404(_imports(request.user), pk=import_pk)
     trips = Trip.objects.owned_by(request.user)
+    if request.method == "POST":   # what was typed over the details (or what it is) is kept on the booking first
+        edits, problems = _typed_edits(request)
+        if request.POST.get("kind") in dict(REVIEW_KINDS):
+            edits["kind"] = request.POST["kind"]
+        if edits:
+            record.edits = {**(record.edits or {}), **edits}
+            record.save(update_fields=["edits"])
+        for problem in problems:
+            messages.error(request, problem)
+        if request.POST.get("action") == "save" or (problems and request.POST.get("action") == "apply"):
+            if not problems:
+                messages.success(request, "Saved your changes.")
+            return redirect("manage:import_review", record.pk)
     trip = record.trip
     if request.method == "POST" and request.POST.get("trip", "").isdigit():
         trip = get_object_or_404(trips, pk=request.POST["trip"])
     found = booking_import.parse(record.text, trip, record.subject)
-    kind = found.get("kind", "stay")
+    read = dict(found)   # as read, to show under a detail that was typed over
+    found = _with_edits(found, record.edits)
+    kind = (record.edits or {}).get("kind") or found.get("kind", "stay")
     stay = booking_import.match_stay(trip, found) if trip and kind == "stay" else None
     legs = list(Leg.objects.filter(pk__in=found["legs"], trip__in=trips).select_related("origin", "destination"))
     if kind != "stay":
-        return _import_review_other(request, record, trips, trip, found, kind)
+        return _import_review_other(request, record, trips, trip, found, kind, read)
 
     if request.method == "POST" and request.POST.get("action") == "retrip":
         record.trip = trip
@@ -1398,18 +1497,13 @@ def import_review(request, import_pk):
         messages.success(request, "Added to the trip: " + (", ".join(parts) or "nothing to change") + ".")
         return redirect("manage:stays", trip.pk) if chosen else redirect("manage:trip", trip.pk)
 
-    def show(value):
-        if hasattr(value, "strftime"):
-            return value.strftime("%a %-d %b %Y") if hasattr(value, "year") else value.strftime("%H:%M")
-        return value or ""
+    def current(key):
+        return _show(getattr(stay, key, None)) if stay and key not in ("room", "special_requests") else ""
 
-    rows = []
-    for key, label in IMPORT_FIELDS:
-        current = getattr(stay, key, None) if stay and key not in ("room", "special_requests") else None
-        rows.append({"key": key, "label": label, "value": show(found.get(key)), "current": show(current)})
+    rows = _review_rows(IMPORT_FIELDS, found, read, record.edits or {}, current)
     return render(request, "manage/import_review.html", {
         "record": record, "found": found, "rows": rows, "trip": None, "chosen_trip": trip, "trips": trips,
-        "stay": stay, "stays": trip.stays.all() if trip else [], "legs": legs,
+        "stay": stay, "stays": trip.stays.all() if trip else [], "legs": legs, "kind": "stay", "review_kinds": REVIEW_KINDS,
         "budget_item": booking_import.budget_item_for(stay),
     })
 

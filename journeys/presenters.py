@@ -290,8 +290,8 @@ def activity_days(trip, full=False):
 
 def day_titles(trip):
     """{date: title} for a trip's days, as the planner's itinerary and the activity form's day list show them:
-    the title of a visible activity marked all day, else the city slept in that night (Aaron, 5 Dec 2026), else, with no
-    stay that night, where the day's visible travel ends."""
+    a title typed in for the day (Day.custom_title), else the title of a visible activity marked all day, else the city
+    slept in that night (Aaron, 5 Dec 2026), else, with no stay that night, where the day's visible travel ends."""
     titles = {}
     for leg in trip.legs.filter(visible=True).select_related("destination").order_by("depart_date", "depart_time", "id"):
         titles[leg.depart_date] = leg.destination.city_name
@@ -299,6 +299,7 @@ def day_titles(trip):
     all_day = Item.objects.filter(day__trip=trip, all_day=True, visible=True).select_related("day")
     for item in sorted(all_day, key=lambda i: (i.day.date, i.start_time or time(0), i.order, i.id), reverse=True):
         titles[item.day.date] = item.title   # the earliest wins
+    titles.update(dict(trip.days.exclude(custom_title="").values_list("date", "custom_title")))   # a title typed in wins over all
     return titles
 
 

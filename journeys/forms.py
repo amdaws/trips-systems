@@ -215,7 +215,7 @@ class DayForm(forms.ModelForm):
 
     class Meta:
         model = Day
-        fields = ["title", "notes"]
+        fields = ["custom_title", "title", "notes"]
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
 
 

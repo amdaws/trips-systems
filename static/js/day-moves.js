@@ -185,6 +185,73 @@
     });
   });
 
+  // ---- A day's own title (Aaron, 5 Dec 2026): the pencil beside it opens a box to type one; empty, or "Use the
+  // location", puts back the city you sleep in (or the all-day activity). Saved, the day is drawn again. ----
+  function saveTitle(section, url, title) {
+    if (saving) return;
+    saving = true;
+    fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": window.plannerDays.csrf(), "X-Requested-With": "fetch" },
+      body: JSON.stringify({ title: title })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).then(function (data) {
+      saving = false;
+      redraw(section, data);
+      var fresh = panel.querySelector('[data-day-plan="' + section.getAttribute("data-day-plan") + '"] .n-dayp__title');
+      if (fresh) fresh.focus({ preventScroll: true });
+      note(data.title ? "Day title saved." : "The day's title is its location again.");
+    }).catch(function () {
+      saving = false;
+      note("Couldn't save the title: check the connection and try again.", null, true);
+    });
+  }
+
+  function openTitle(button) {
+    var bar = button.closest("[data-title-bar]");
+    var section = bar.closest("[data-day-plan]");
+    var shown = bar.querySelector(".n-dayp__title").textContent.trim();
+    var form = document.createElement("form");
+    form.className = "n-dayp__titleform";
+    var input = document.createElement("input");
+    input.className = "input";
+    input.type = "text";
+    input.maxLength = 120;
+    input.value = button.getAttribute("data-title-value") || shown;
+    input.placeholder = "Empty: its location";
+    input.setAttribute("aria-label", "The day's title (empty: its location)");
+    var save = document.createElement("button");
+    save.type = "submit";
+    save.className = "btn btn--small btn--primary";
+    save.textContent = "Save";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn btn--small";
+    cancel.textContent = "Cancel";
+    form.appendChild(input);
+    form.appendChild(save);
+    form.appendChild(cancel);
+    var close = function () { form.remove(); bar.hidden = false; button.focus({ preventScroll: true }); };
+    form.addEventListener("submit", function (event) { event.preventDefault(); saveTitle(section, button.getAttribute("data-title-url"), input.value); });
+    cancel.addEventListener("click", close);
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+    });
+    bar.hidden = true;
+    bar.parentNode.insertBefore(form, bar.nextSibling);
+    input.focus();
+    input.select();
+  }
+
+  panel.addEventListener("click", function (event) {
+    var edit = event.target.closest("[data-title-edit]");
+    if (edit) { openTitle(edit); return; }
+    var clear = event.target.closest("[data-title-clear]");
+    if (clear) saveTitle(clear.closest("[data-day-plan]"), clear.getAttribute("data-title-url"), "");
+  });
+
   // ---- Dragging ----
   function pickUp(grip, y) {
     var row = grip.closest(".n-ev");

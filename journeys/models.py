@@ -511,6 +511,11 @@ class Day(models.Model):
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="days")
     date = models.DateField()
     title = models.CharField(max_length=200, blank=True, help_text="Short public summary, e.g. 'Train to Guilin'.")
+    custom_title = models.CharField(
+        "itinerary title", max_length=120, blank=True,
+        help_text="The day's title on the itinerary and the calendar, as you want it. Empty: the city you sleep in "
+                  "(or an all-day activity).",
+    )
     overnight = models.ForeignKey(
         Place, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="overnight city"
     )

@@ -332,3 +332,49 @@ def sample_trip_for(owner):
     day = trip.days.get_or_create(date=date(2027, 1, 1))[0]
     Item.objects.create(day=day, title="Their plan", start_time=time(9, 0))
     return trip, day
+
+
+class DayTitleTests(TestCase):
+    """A day's title: its location by default, or one typed in (Aaron, 5 Dec 2026)."""
+
+    def setUp(self):
+        self.trip, self.places = sample_trip()
+        self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
+        self.client.cookies["planner_look"] = "new"
+        self.day1 = self.trip.days.get(date=date(2027, 1, 1))
+        self.url = reverse("manage:day_title", args=[self.trip.pk, "2027-01-01"])
+
+    def title(self):
+        return next(d for d in presenters.planner_days(self.trip) if d["number"] == 1)["title"]
+
+    def test_the_location_by_default_even_with_an_old_summary(self):
+        self.assertEqual(self.day1.title, "Fly to Hong Kong")   # the old public summary isn't the title
+        self.assertEqual(self.title(), "Hong Kong")
+
+    def test_typed_in_from_the_panel(self):
+        Item.objects.create(day=self.day1, title="Lantau Island", all_day=True)
+        data = self.client.post(self.url, json.dumps({"title": "  Arrival   day "}), content_type="application/json").json()
+        self.assertEqual(data["title"], "Arrival day")
+        self.assertEqual(self.title(), "Arrival day")   # over the all-day activity too
+        self.assertIn("Arrival day", data["row"])
+        self.assertIn("Use the location", data["plan"])
+        self.assertIn("Fri 1 Jan · Day 1 · Arrival day", [label for _v, label in ItemForm(trip=self.trip).fields["day"].choices])
+        self.client.post(self.url, json.dumps({"title": ""}), content_type="application/json")
+        self.assertEqual(self.title(), "Lantau Island")   # back to what it was
+
+    def test_the_pencil_is_in_the_panel_and_the_field_on_the_days_page(self):
+        page = self.client.get(reverse("manage:trip", args=[self.trip.pk])).content.decode()
+        self.assertIn(f'data-title-url="{self.url}"', page)
+        self.assertContains(self.client.get(reverse("manage:day", args=[self.trip.pk, "2027-01-01"])), 'name="custom_title"')
+
+    def test_visitors_see_it_on_the_calendar(self):
+        type(self.day1).objects.filter(pk=self.day1.pk).update(custom_title="Arrival day")
+        self.assertContains(self.client.get(reverse("journeys:dates", args=[self.trip.slug])), "Arrival day")
+
+    def test_only_your_trips_and_only_by_post(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        other = Trip.objects.create(title="Theirs", slug="theirs", start_date=date(2027, 1, 1), end_date=date(2027, 1, 1),
+                                    owner=get_user_model().objects.create_user("someone", "someone@example.com", "x"))
+        other.days.get_or_create(date=date(2027, 1, 1))
+        url = reverse("manage:day_title", args=[other.pk, "2027-01-01"])
+        self.assertEqual(self.client.post(url, json.dumps({"title": "x"}), content_type="application/json").status_code, 404)

@@ -439,11 +439,34 @@ def day_move(request, pk, day_date):
         answer, status = {"stale": True}, 409
     except (KeyError, Item.DoesNotExist, Stay.DoesNotExist):
         raise Http404
+    answer.update(_day_drawn(request, trip, date_))
+    return JsonResponse(answer, status=status)
+
+
+def _day_drawn(request, trip, date_):
+    """A day's row in the itinerary and its panel, drawn again (after a move or a new title)."""
     day = next(d for d in _itinerary(trip) if d["date"] == date_)
     context = {"trip": trip, "d": day}
-    answer.update(row=render_to_string("new/manage/_itin_row.html", context, request),
-                  plan=render_to_string("new/manage/_day_plan.html", context, request))
-    return JsonResponse(answer, status=status)
+    return {"row": render_to_string("new/manage/_itin_row.html", context, request),
+            "plan": render_to_string("new/manage/_day_plan.html", context, request)}
+
+
+@staff_required
+@require_POST
+def day_title(request, pk, day_date):
+    """A day's own title, typed in its panel (Aaron, 5 Dec 2026): JSON {"title": "..."}; empty puts back the location
+    (or its all-day activity). Answers with the day's row and panel drawn again."""
+    trip = _trip(request, pk)
+    day = get_object_or_404(Day, trip=trip, date=_parse_day(day_date))
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("title", ""), str):
+        return JsonResponse({"error": "Not understood."}, status=400)
+    day.custom_title = " ".join(body.get("title", "").split())[:120]
+    day.save(update_fields=["custom_title"])
+    return JsonResponse({"title": day.custom_title, **_day_drawn(request, trip, day.date)})
 
 
 @staff_required

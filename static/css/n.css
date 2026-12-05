@@ -1767,6 +1767,14 @@ body.n-mapped:has(.n-dayp.is-form) { --dayp: min(32rem, calc(100vw - var(--drawe
 .n-dayp__step .n-i--back, .n-dayp__step .n-i--arrow { font-size: 0.9rem; }
 .n-dayp__title { color: var(--ink-0); font: 200 clamp(1.6rem, 1.3rem + 1vw, 2.1rem)/1.1 var(--font); letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .n-dayp__title:focus { outline: none; }
+.n-dayp__titlebar { display: flex; align-items: center; gap: 0.5rem; min-inline-size: 0; }
+.n-dayp__titlebar[hidden] { display: none; }
+.n-dayp__rename { display: grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem; padding: 0; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--ink-3); cursor: pointer; transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease; }
+.n-dayp__rename:hover, .n-dayp__rename:focus-visible { outline: none; border-color: var(--red-line); background: var(--red-fill); color: var(--ink-0); }
+.n-dayp__rename .n-i { font-size: 0.85rem; }
+.n-dayp__titlenote { margin-block-start: -0.35rem; color: var(--ink-3); font-size: 0.76rem; }
+.n-dayp__titleform { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.n-dayp__titleform .input { flex: 1 1 12rem; min-inline-size: 0; font-size: 1.1rem; }
 .n-dayp__sleep { display: flex; align-items: baseline; gap: 0.45rem; color: var(--ink-2); font-size: 0.86rem; }
 .n-dayp__sleep .n-i { color: var(--mint); transform: translateY(0.1em); }
 .n-dayp__notes { margin: 0; }

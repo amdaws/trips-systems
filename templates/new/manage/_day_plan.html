@@ -11,7 +11,11 @@
       {% if d.following %}<button type="button" class="n-dayp__step" data-step-day="{{ d.following }}" aria-label="The day after"><i class="n-i n-i--arrow" aria-hidden="true"></i></button>{% endif %}
       <button type="button" class="n-dayp__close" data-close-day aria-label="Close the day"><i class="n-i n-i--close" aria-hidden="true"></i></button>
     </div>
-    <h2 class="n-dayp__title" id="day-plan-{{ d.number }}" tabindex="-1">{{ d.title|default:"Nothing planned yet" }}</h2>
+    <div class="n-dayp__titlebar" data-title-bar>
+      <h2 class="n-dayp__title" id="day-plan-{{ d.number }}" tabindex="-1">{{ d.title|default:"Nothing planned yet" }}</h2>
+      <button type="button" class="n-dayp__rename" data-title-edit data-title-url="{% url 'manage:day_title' trip.pk d.date|date:'Y-m-d' %}" data-title-value="{{ d.day.custom_title }}" aria-label="Type a title for day {{ d.number }}" title="Type a title for this day"><i class="n-i n-i--edit" aria-hidden="true"></i></button>
+    </div>
+    {% if d.day.custom_title %}<p class="n-dayp__titlenote">Your title · <button type="button" class="n-ev__reset" data-title-clear data-title-url="{% url 'manage:day_title' trip.pk d.date|date:'Y-m-d' %}">Use the location</button></p>{% endif %}
     {% if d.sleep and not d.stays %}<p class="n-dayp__sleep"><i class="n-i n-i--bed" aria-hidden="true"></i>Overnight in {{ d.sleep.city }}{% if d.sleep.name %} <span class="n-dim">({{ d.sleep.name }})</span>{% endif %}</p>{% endif %}
     <div class="n-add">
       <button type="button" class="btn btn--small btn--primary n-add__toggle" data-add-toggle aria-haspopup="true" aria-expanded="false" aria-controls="add-{{ d.number }}"><i class="n-i n-i--plus" aria-hidden="true"></i>Add<i class="n-i n-i--down" aria-hidden="true"></i></button>

@@ -20,6 +20,7 @@ urlpatterns = [
     path("trips/<int:pk>/calendar/", v.calendar, name="calendar"),
     path("trips/<int:pk>/days/<str:day_date>/", v.day_edit, name="day"),
     path("trips/<int:pk>/days/<str:day_date>/move/", v.day_move, name="day_move"),
+    path("trips/<int:pk>/days/<str:day_date>/title/", v.day_title, name="day_title"),
     path("trips/<int:pk>/activities/", v.activities, name="activities"),
     path("trips/<int:pk>/activities/bulk/", v.activities_bulk, name="activities_bulk"),
     path("trips/<int:pk>/activities/read-page/", v.api_activity_extract, name="api_activity_extract"),

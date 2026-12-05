@@ -556,6 +556,21 @@ fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .alert--warning { border-color: rgb(255 189 89 / 0.4); color: var(--amber-ink); }
 .alert--error { border-color: var(--red-line); background: var(--red-fill); }
 
+/* The Bookings inbox: its drop zone, and the sign over the page while files are dragged over it (js/manage.js). */
+.dropzone { display: grid; gap: 0.55rem; justify-items: start; padding: 1.1rem 1.2rem; border: 1px dashed var(--hair-3); border-radius: var(--r); background: var(--fill); transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease; }
+.dropzone.is-over { border-color: var(--red); background: var(--red-fill); box-shadow: var(--glow); }
+.dropzone__title { margin: 0; color: var(--ink); }
+@media (hover: none) { .dropzone__title { display: none; } }   /* a touch screen cannot drag files in: just the chooser */
+.dropzone__status:empty { display: none; }
+.dropzone__status.is-bad { color: var(--red); }
+form.is-busy { opacity: 0.6; pointer-events: none; }
+.drop-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 2rem; background: rgb(0 0 0 / 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); pointer-events: none; }
+.n-page > .drop-overlay { animation: none; }   /* at once, not with the sections' rise as the page opens */
+[data-scheme="light"] .drop-overlay { background: rgb(255 255 255 / 0.55); }
+.drop-overlay p { display: grid; gap: 0.45rem; max-inline-size: 30rem; margin: 0; padding: 2rem 2.4rem; border: 1px dashed var(--red); border-radius: var(--r-l); background: var(--glass-2); color: var(--ink); text-align: center; box-shadow: var(--glow-2), var(--lift); }
+.drop-overlay strong { color: var(--ink-0); font: 300 1.4rem/1.2 var(--wide); letter-spacing: 0.12em; text-transform: uppercase; }
+.drop-overlay span { color: var(--ink-2); font-size: 0.86rem; }
+
 .table-wrap { overflow-x: auto; border: 1px solid var(--hair); border-radius: var(--r-l); background: var(--glass); }
 .table { inline-size: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .table th, .table td { padding: 0.75rem 0.9rem; border-block-end: 1px solid var(--hair); text-align: start; vertical-align: top; }

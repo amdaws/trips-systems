@@ -103,6 +103,7 @@ class LooksTests(TestCase):
             reverse("manage:activities", args=[t]): ["data-bulk-group", 'value="move"', 'value="people"', 'name="items"', reverse("manage:activities_bulk", args=[t]),
                                                      reverse("manage:day", args=[t, self.day])],
             reverse("core:journey"): ["data-journey", 'id="journey-map"', "data-china-form", "data-tab-panel=\"city\""],   # its city form waits for the timetables
+            reverse("manage:imports"): ["data-drop-import", "data-dropzone", "data-drop-status", "data-drop-overlay", 'type="file"', 'name="file"', 'enctype="multipart/form-data"'],   # drag files in
         }
         for url, hooks in expect.items():
             page = self.get(url, "new").content.decode()

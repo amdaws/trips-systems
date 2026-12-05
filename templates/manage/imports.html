@@ -31,16 +31,31 @@
   <p class="small muted">A button for your bookmarks bar: on a Trip.com, Klook, Viator or hotel page, click it to add that sight, stay or transfer to a trip, with its details filled in. It reads the page in your browser, so sites that turn the planner's server away still work. <a href="{% url 'manage:capture' %}">Add the button</a>.</p>
 </section>
 
-<form method="post" enctype="multipart/form-data" class="form card stack">
+<form method="post" enctype="multipart/form-data" class="form card stack" data-drop-import>
   {% csrf_token %}
   <h2 style="font-size: var(--step-1)">Import a booking</h2>
   <p class="small muted">Paste a confirmation email or a booking page (on the page: select all, copy, paste), or upload the email (.eml) or PDF e-receipt. Hotel bookings (Trip.com, Booking.com, Tripadvisor) go to a stay; Klook and Viator activities and transfers go to an activity or to transport. You'll see what was found before anything changes. PINs are removed automatically.</p>
   {% if form.non_field_errors %}<div class="alert alert--error">{{ form.non_field_errors }}</div>{% endif %}
   <div class="form-grid">
-    {% for field in form %}{% include "manage/_field.html" %}{% endfor %}
+    {% for field in form %}{% if field.name != "file" %}{% include "manage/_field.html" %}{% endif %}{% endfor %}
+    {% with field=form.file %}
+    <div class="field field--wide">
+      <label for="{{ field.id_for_label }}">{{ field.label }} <span class="muted">(optional)</span></label>
+      <div class="dropzone" data-dropzone>
+        <p class="dropzone__title"><strong>Drag files here</strong> <span class="muted">or choose them:</span></p>
+        {{ field }}
+        <p class="dropzone__status small" data-drop-status role="status" aria-live="polite"></p>
+      </div>
+      <span class="hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }} One file is read straight away; several each wait above for review.</span>
+      {{ field.errors }}
+    </div>
+    {% endwith %}
   </div>
   <div><button class="btn btn--primary" type="submit">Read it</button></div>
 </form>
+<div class="drop-overlay" data-drop-overlay hidden>
+  <p><strong>Drop to import</strong><span>Emails (.eml), PDF e-receipts or saved pages (.html, .txt), up to 10 MB each</span></p>
+</div>
 
 <section class="card card--flat stack" style="--stack: var(--space-xs)">
   <h2 style="font-size: var(--step-1)">Forward confirmations by email</h2>

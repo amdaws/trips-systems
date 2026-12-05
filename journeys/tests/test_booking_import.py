@@ -96,6 +96,27 @@ class ImportFlowTests(TestCase):
         record.refresh_from_db()
         self.assertEqual((record.status, record.stay), (BookingImport.Status.APPLIED, self.stay))
 
+    def test_a_dropped_file_alone_is_read_into_the_inbox(self):
+        """What the page's drag and drop sends for each file (js/manage.js): the token, the trip if one is chosen, and the
+        file, with no text. Each is read and waits for review; a file the form does not take is turned away."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        page = self.client.get(reverse("manage:imports"))
+        self.assertContains(page, "data-drop-import")
+        self.assertContains(page, "Drag files here")
+        for n in (1, 2):
+            dropped = SimpleUploadedFile(f"booking-{n}.txt", CONFIRMATION.encode(), content_type="text/plain")
+            response = self.client.post(reverse("manage:imports"), {"trip": self.trip.pk, "file": dropped})
+            record = BookingImport.objects.latest("pk")
+            self.assertRedirects(response, reverse("manage:import_review", args=[record.pk]))
+            self.assertEqual((record.source, record.subject, record.trip, record.status), ("upload", f"booking-{n}.txt", self.trip, "new"))
+        self.assertContains(self.client.get(reverse("manage:imports")), "booking-2.txt")
+        wrong = SimpleUploadedFile("notes.docx", b"PK...", content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        response = self.client.post(reverse("manage:imports"), {"file": wrong})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Use an .eml, .pdf, .html or .txt file.")
+        self.assertEqual(BookingImport.objects.count(), 2)
+
     def test_dismiss(self):
         record = BookingImport.objects.create(trip=self.trip, source="paste", text=CONFIRMATION)
         self.client.post(reverse("manage:import_review", args=[record.pk]), {"action": "dismiss"})

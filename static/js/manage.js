@@ -657,3 +657,121 @@
 
   refresh();
 })();
+
+/*
+ * The Bookings inbox: drag files in (Aaron, 5 Dec 2026). Files dropped anywhere on the page are read: one goes straight to
+ * its review, as "Read it" does; several are each added to "Waiting for review" and the page reloads to show them, with a
+ * line saying what was added. Choosing several with the file button does the same. Only .eml, .pdf, .html, .htm and .txt
+ * files of up to 10 MB are taken (the form's own rules); the rest are named as not taken.
+ */
+(function () {
+  "use strict";
+
+  var form = document.querySelector("[data-drop-import]");
+  var input = form && form.querySelector("input[type=file]");
+  var zone = form && form.querySelector("[data-dropzone]");
+  if (!input || !zone) return;
+  var status = form.querySelector("[data-drop-status]");
+  var overlay = document.querySelector("[data-drop-overlay]");
+  var KINDS = /\.(eml|pdf|html?|txt)$/i, MAX = 10 * 1024 * 1024, KEY = "planner:dropped";
+  input.multiple = true;
+
+  function say(text, bad) {
+    status.textContent = text;
+    status.classList.toggle("is-bad", !!bad);
+  }
+  try {
+    var left = sessionStorage.getItem(KEY);   // what the last batch added, kept across the reload
+    if (left) { say(left); sessionStorage.removeItem(KEY); }
+  } catch (e) { /* private browsing: no note */ }
+
+  function hasFiles(event) {
+    var types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
+  }
+  var depth = 0;   // dragenter and dragleave come for every element passed over: count them
+  function showDrop(on) {
+    zone.classList.toggle("is-over", on);
+    if (overlay) overlay.hidden = !on;
+  }
+  document.addEventListener("dragenter", function (event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth += 1;
+    showDrop(true);
+  });
+  document.addEventListener("dragover", function (event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();   // without it the browser would open the file instead
+    event.dataTransfer.dropEffect = "copy";
+  });
+  document.addEventListener("dragleave", function (event) {
+    if (!hasFiles(event)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) showDrop(false);
+  });
+  document.addEventListener("drop", function (event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth = 0;
+    showDrop(false);
+    take(Array.prototype.slice.call(event.dataTransfer.files));
+  });
+  input.addEventListener("change", function () {
+    if (input.files.length > 1) take(Array.prototype.slice.call(input.files));
+    else say("");
+  });
+
+  function take(files) {
+    var good = files.filter(function (file) { return KINDS.test(file.name) && file.size <= MAX; });
+    var turned = files.filter(function (file) { return good.indexOf(file) < 0; }).map(function (file) { return file.name; });
+    if (!good.length) {
+      say("Not taken: " + turned.join(", ") + ". Use .eml, .pdf, .html or .txt files of up to 10 MB.", true);
+      return;
+    }
+    if (good.length === 1 && !turned.length) {   // one file: read it now and open its review, as "Read it" does
+      try {
+        var list = new DataTransfer();
+        list.items.add(good[0]);
+        input.files = list.files;
+        say("Reading " + good[0].name + "\u2026");
+        form.classList.add("is-busy");
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        return;
+      } catch (e) { /* an older browser: send it the other way */ }
+    }
+    upload(good, turned);
+  }
+
+  // Each file sent on its own, as the form sends one; a review page in answer means it was read and is waiting.
+  function upload(files, turned) {
+    var added = 0, failed = turned.slice(), at = 0;
+    var token = form.querySelector("input[name=csrfmiddlewaretoken]");
+    var trip = form.querySelector("select[name=trip]");
+    form.classList.add("is-busy");
+    function next() {
+      if (at >= files.length) return finish();
+      var file = files[at];
+      at += 1;
+      say("Reading " + at + " of " + files.length + ": " + file.name + "\u2026");
+      var data = new FormData();
+      if (token) data.append("csrfmiddlewaretoken", token.value);
+      if (trip && trip.value) data.append("trip", trip.value);
+      data.append("file", file, file.name);
+      fetch(form.action, { method: "POST", body: data, credentials: "same-origin" })
+        .then(function (answer) {
+          if (answer.ok && /\/imports\/\d+\/?$/.test(new URL(answer.url).pathname)) added += 1;
+          else failed.push(file.name);
+        }, function () { failed.push(file.name); })
+        .then(next);
+    }
+    function finish() {
+      var note = (added ? added + (added === 1 ? " booking was" : " bookings were") + " added to Waiting for review." : "Nothing was added.") +
+        (failed.length ? " Not taken: " + failed.join(", ") + "." : "");
+      if (!added) { form.classList.remove("is-busy"); say(note, true); return; }
+      try { sessionStorage.setItem(KEY, note); } catch (e) { /* no note after the reload */ }
+      window.location.replace(window.location.href.split("#")[0]);   // a fresh GET, even after a form error
+    }
+    next();
+  }
+})();

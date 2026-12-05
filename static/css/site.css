@@ -1464,6 +1464,19 @@ fieldset.stack > .check {
 
 [hidden] { display: none !important; }
 
+/* The Bookings inbox: its drop zone, and the sign over the page while files are dragged over it (js/manage.js). */
+.dropzone { display: grid; gap: var(--space-2xs); justify-items: start; padding: var(--space-s); border: 2px dashed var(--border-strong); border-radius: var(--radius-l); background: var(--surface); transition: border-color 0.15s ease, background-color 0.15s ease; }
+.dropzone.is-over { border-color: var(--primary); background: var(--primary-soft); }
+.dropzone__title { margin: 0; }
+@media (hover: none) { .dropzone__title { display: none; } }   /* a touch screen cannot drag files in: just the chooser */
+.dropzone__status:empty { display: none; }
+.dropzone__status.is-bad { color: var(--danger); }
+form.is-busy { opacity: 0.65; pointer-events: none; }
+.drop-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--space-l); background: color-mix(in srgb, var(--bg) 70%, transparent); pointer-events: none; }
+.drop-overlay p { display: grid; gap: var(--space-3xs); max-inline-size: 28rem; margin: 0; padding: var(--space-l); border: 2px dashed var(--primary); border-radius: var(--radius-l); background: var(--surface); color: var(--text); text-align: center; box-shadow: 0 12px 40px rgb(0 0 0 / 0.18); }
+.drop-overlay strong { font-size: var(--step-2); }
+.drop-overlay span { color: var(--muted); font-size: var(--step--1); }
+
 .container--app {
   width: min(100% - 2 * var(--gutter), 86rem);
 }

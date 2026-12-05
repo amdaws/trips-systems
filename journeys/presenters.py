@@ -303,7 +303,7 @@ def day_titles(trip):
 
 
 BLOCK_START = {Block.NIGHT: time(0), Block.MORNING: time(6), Block.AFTERNOON: time(12), Block.EVENING: time(18)}
-EVENT_ORDER = {"check_out": 0, "leg": 1, "item": 2, "check_in": 3}
+EVENT_ORDER = {"leg": 1, "item": 2, "check_in": 3}
 MOVE_ICONS = {"flight": "plane", "hsr": "train", "train": "train", "metro": "metro", "boat": "boat", "ferry": "boat",
               "walk": "walk", "bus": "bus", "shuttle": "bus"}
 
@@ -311,12 +311,15 @@ MOVE_ICONS = {"flight": "plane", "hsr": "train", "train": "train", "metro": "met
 def planner_days(trip):
     """The planner's itinerary (the New look's trip page): each day with only what is visible on the itinerary.
     The short list shows its date, its title (day_titles), its journeys ("Guilin → Chengdu", with a plane or train),
-    where it sleeps ("Guilin (Ritz-Carlton)", a hidden stay by its city alone) and its first three timed activities;
-    the day panel shows everything visible that day in order: all-day activities first, then journeys, activities
-    and stays (checking in and out) by time."""
+    where it sleeps ("Guilin (Ritz-Carlton)", a hidden stay by its city alone) and its first three timed activities.
+    The day panel shows its stays at the top (the hotel you leave with its check-out time, the one you arrive at with
+    its check-in time and the way there by metro; on other days, the one you're staying in), all-day activities, then
+    everything else by time: journeys, activities and the hotel you arrive at (at its planned arrival, else its check-in
+    time). Activities and that hotel can be moved (day_moves.py): each event has a key ("item:12") and, for fitting a
+    moved one between its neighbours, where it sorts (`at`) and when it ends (`end`, minutes, or None)."""
     titles = day_titles(trip)
     sleeping = nights.by_night(trip)
-    stays = list(trip.stays.filter(visible=True).select_related("city", "location"))
+    stays = metro.for_stays(trip, trip.stays.filter(visible=True).select_related("city", "location"))
     days = timeline(trip, private=True, activities=True, only_visible=True)
     for day in days:
         date_ = day["day"].date
@@ -331,16 +334,18 @@ def planner_days(trip):
         timed = sorted((item for item in items if not item.all_day), key=lambda i: (i.start_time is None, i.sort_key))
         stay = sleeping.get(date_)
         shown_stay = stay if stay and stay.visible else None
-        # In the day's order: by time, or, without one, from the start of its part of the day (a check-in at 15:00,
-        # a check-out at 10:00); at the same time, out of one hotel, then travel, then plans, then into the next.
-        events = [("leg", leg.depart_time, leg.depart_time or BLOCK_START[leg.block], leg) for leg in legs]
-        events += [("item", item.start_time, item.start_time or BLOCK_START[item.block], item) for item in timed]
-        for s in stays:
-            if s.check_out_date == date_:
-                events.append(("check_out", s.check_out_time, s.check_out_time or time(10), s))
-            if s.check_in_date == date_:
-                events.append(("check_in", s.check_in_time, s.check_in_time or time(15), s))
-        events.sort(key=lambda e: (e[2], EVENT_ORDER[e[0]]))
+        # In the day's order: by time, or, without one, from the start of its part of the day; at the same time,
+        # travel, then plans, then into the hotel.
+        events = [_event("leg", leg, leg.depart_time, leg.depart_time or BLOCK_START[leg.block], _leg_end(leg)) for leg in legs]
+        events += [_event("item", item, item.start_time, item.start_time or BLOCK_START[item.block], _item_end(item)) for item in timed]
+        arriving = [s for s in stays if s.check_in_date == date_]
+        for s in arriving:
+            at = s.arrival_time or s.check_in_time
+            events.append(_event("check_in", s, at, at or time(15), None, key=f"stay:{s.pk}",
+                                 moved=s.arrival_time is not None and s.arrival_time != s.check_in_time))
+        events.sort(key=lambda e: (e["at"], EVENT_ORDER[e["kind"]]))
+        leaving = [s for s in stays if s.check_out_date == date_]
+        staying = [s for s in stays if s.check_in_date < date_ < s.check_out_date]
         day.update({
             "date": date_,
             "title": titles.get(date_) or (legs[-1].destination.city_name if legs else ""),
@@ -349,9 +354,34 @@ def planner_days(trip):
             "preview": timed[:3],
             "more": max(0, len(timed) - 3),
             "all_day": all_day,
-            "events": [{"kind": kind, "time": at, "obj": obj} for kind, at, _key, obj in events],
+            "events": events,
+            "stays": ([_stay_row("out", s, time=s.check_out_time) for s in leaving]
+                      + [_stay_row("in", s, time=s.check_in_time) for s in arriving]
+                      + [_stay_row("staying", s, night=(date_ - s.check_in_date).days + 1) for s in staying]),
         })
     return days
+
+
+def _stay_row(kind, stay, **extra):
+    """A line of the day panel's stays: the hotel's name, then its label, city and (arriving) nights."""
+    city = stay.city.name if stay.city and stay.city.name not in stay.label else ""
+    parts = [stay.label if stay.name else "", city, f"{stay.nights} night{'s' if stay.nights != 1 else ''}" if kind == "in" else ""]
+    return {"kind": kind, "stay": stay, "nights": stay.nights, "meta": " · ".join(part for part in parts if part), **extra}
+
+
+def _event(kind, obj, shown, at, end, key=None, moved=False):
+    return {"kind": kind, "obj": obj, "time": shown, "at": at, "end": end, "key": key or f"{kind}:{obj.pk}",
+            "movable": kind != "leg", "moved": moved}
+
+
+def _leg_end(leg):
+    """When a journey ends, if that is later the same day."""
+    same_day = leg.arrive_date in (None, leg.depart_date)
+    return leg.arrive_time if same_day and leg.depart_time and leg.arrive_time and leg.arrive_time >= leg.depart_time else None
+
+
+def _item_end(item):
+    return item.end_time if item.start_time and item.end_time and item.end_time > item.start_time else None
 
 
 def stops(trip):

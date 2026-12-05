@@ -1,0 +1,118 @@
+{% comment %} One day in the itinerary's day panel (templates/new/manage/trip.html; drawn again by manage_views.day_move after a
+   move). At the top its stays: the hotel you leave (check-out time), the one you arrive at (check-in time, and the way there
+   by metro), or the one you're staying in. Then all-day activities, then the day by time. Activities and the hotel you arrive
+   at have a grip to pick them up and drop them elsewhere in the day (js/day-moves.js, day_moves.py); journeys keep their
+   booked times. {% endcomment %}
+<section class="n-dayp__day" data-day-plan="{{ d.number }}" data-move-url="{% url 'manage:day_move' trip.pk d.date|date:'Y-m-d' %}" aria-labelledby="day-plan-{{ d.number }}" hidden>
+  <header class="n-dayp__head">
+    <div class="n-dayp__nav">
+      {% if d.previous %}<button type="button" class="n-dayp__step" data-step-day="{{ d.previous }}" aria-label="The day before"><i class="n-i n-i--back" aria-hidden="true"></i></button>{% endif %}
+      <span class="n-dayp__kicker">Day {{ d.number }} · {{ d.date|date:"D j M" }}</span>
+      {% if d.following %}<button type="button" class="n-dayp__step" data-step-day="{{ d.following }}" aria-label="The day after"><i class="n-i n-i--arrow" aria-hidden="true"></i></button>{% endif %}
+      <button type="button" class="n-dayp__close" data-close-day aria-label="Close the day"><i class="n-i n-i--close" aria-hidden="true"></i></button>
+    </div>
+    <h2 class="n-dayp__title" id="day-plan-{{ d.number }}" tabindex="-1">{{ d.title|default:"Nothing planned yet" }}</h2>
+    {% if d.sleep and not d.stays %}<p class="n-dayp__sleep"><i class="n-i n-i--bed" aria-hidden="true"></i>Overnight in {{ d.sleep.city }}{% if d.sleep.name %} <span class="n-dim">({{ d.sleep.name }})</span>{% endif %}</p>{% endif %}
+    <div class="n-add">
+      <button type="button" class="btn btn--small btn--primary n-add__toggle" data-add-toggle aria-haspopup="true" aria-expanded="false" aria-controls="add-{{ d.number }}"><i class="n-i n-i--plus" aria-hidden="true"></i>Add<i class="n-i n-i--down" aria-hidden="true"></i></button>
+      <div class="n-add__menu" id="add-{{ d.number }}" hidden>
+        <a class="n-add__option n-ev--train" href="{% url 'manage:leg_create' trip.pk %}?{{ d.panel_query }}&amp;date={{ d.date|date:'Y-m-d' }}" data-panel-form data-title="Add transport · Day {{ d.number }}"><span class="n-ev__icon"><i class="n-i n-i--train" aria-hidden="true"></i></span><span><strong>Transport</strong><span>A flight, train, ferry or drive</span></span></a>
+        <a class="n-add__option n-ev--item" href="{% url 'manage:item_create' trip.pk %}?{{ d.panel_query }}&amp;date={{ d.date|date:'Y-m-d' }}" data-panel-form data-title="Add an activity · Day {{ d.number }}"><span class="n-ev__icon"><i class="n-i n-i--pin" aria-hidden="true"></i></span><span><strong>Activity</strong><span>A sight, a meal, a tour</span></span></a>
+        <a class="n-add__option n-ev--stay" href="{% url 'manage:stay_create' trip.pk %}?{{ d.panel_query }}&amp;date={{ d.date|date:'Y-m-d' }}" data-panel-form data-title="Add a stay · from Day {{ d.number }}"><span class="n-ev__icon"><i class="n-i n-i--bed" aria-hidden="true"></i></span><span><strong>Stay</strong><span>A hotel or apartment, from this night</span></span></a>
+      </div>
+    </div>
+  </header>
+
+  {% if d.stays %}
+  <section class="n-stays" aria-labelledby="stays-{{ d.number }}">
+    <h3 class="n-label n-stays__label" id="stays-{{ d.number }}">Stays</h3>
+    <ul class="n-stays__list">
+      {% for row in d.stays %}{% with stay=row.stay %}
+      <li class="n-stays__row n-stays__row--{{ row.kind }}">
+        <span class="n-ev__icon n-ev--stay"><i class="n-i n-i--{% if row.kind == 'out' %}out{% else %}bed{% endif %}" aria-hidden="true"></i></span>
+        <div class="n-stays__body">
+          <p class="n-stays__when">{% if row.kind == "out" %}Check out{% elif row.kind == "in" %}Check in{% else %}Staying{% endif %}
+            {% if row.kind == "staying" %}<span class="n-stays__time">night {{ row.night }} of {{ row.nights }}</span>{% elif row.time %}<span class="n-stays__time">{{ row.time|time:"H:i" }}</span>{% else %}<span class="n-stays__time n-dim" title="No {% if row.kind == 'out' %}check-out{% else %}check-in{% endif %} time yet">—</span>{% endif %}</p>
+          <p class="n-stays__name">{{ stay.name|default:stay.label }}</p>
+          {% if row.meta %}<p class="n-stays__meta">{{ row.meta }}</p>{% endif %}
+          {% if row.kind == "in" %}{% with m=stay.metro_view %}
+          {% if m.arrival %}<a class="n-stays__way" href="{{ m.arrival.url }}" target="_blank" rel="noopener noreferrer"><i class="n-i n-i--metro" aria-hidden="true"></i>{% if m.arrival.same %}Metro: {{ m.arrival.station }}{% else %}Metro: {{ m.arrival.station }} → {{ m.station.name|default:"the hotel" }}{% endif %}{% if m.arrival.route.duration %} · {{ m.arrival.route.duration }}{% endif %}<span class="visually-hidden"> (MetroMan's map, in a new tab)</span></a>
+          {% elif m.arrival_taxi %}{% with t=m.arrival_taxi %}<p class="n-stays__way"><i class="n-i n-i--{% if t.walk %}walk{% else %}car{% endif %}" aria-hidden="true"></i>{% if t.walk %}Walk from {{ t.place }}: about {{ t.walk }}{% else %}Taxi from {{ t.place }}: about {{ t.minutes }} min{% endif %}</p>{% endwith %}
+          {% elif m.station and m.station.url %}<a class="n-stays__way" href="{{ m.station.url }}" target="_blank" rel="noopener noreferrer"><i class="n-i n-i--metro" aria-hidden="true"></i>Nearest metro: {{ m.station.name }}<span class="visually-hidden"> (MetroMan, in a new tab)</span></a>
+          {% endif %}
+          {% endwith %}{% endif %}
+        </div>
+        <a class="n-ev__edit" href="{% url 'manage:stay_edit' trip.pk stay.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit stay" aria-label="Edit {{ stay.name|default:stay.label }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if d.day.notes %}<p class="entry__private n-dayp__notes">{{ d.day.notes }}</p>{% endif %}
+
+  {% if d.all_day %}
+  <ol class="n-evs n-evs--allday" aria-label="All day">
+    {% for item in d.all_day %}
+    <li class="n-ev n-ev--item n-ev--allday">
+      <span class="n-ev__grip-space" aria-hidden="true"></span>
+      <span class="n-ev__time">All day</span>
+      <span class="n-ev__icon"><i class="n-i n-i--pin" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ item.title }}</p>
+        {% if item.place %}<p class="n-ev__meta">{{ item.place.name }}</p>{% endif %}
+        {% if item.description %}<p class="n-ev__meta n-ev__desc">{{ item.description|truncatechars:160 }}</p>{% endif %}
+        <p class="n-ev__badges">{% include "manage/_status_badge.html" with plan=item %}</p>
+      </div>
+      <a class="n-ev__edit" href="{% url 'manage:item_edit' trip.pk item.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit activity" aria-label="Edit {{ item.title }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  <ol class="n-evs" data-timeline aria-label="The day by time">
+    {% for e in d.events %}
+    {% if e.kind == "leg" %}{% with leg=e.obj %}
+    <li class="n-ev n-ev--{{ leg.mode_class }}" data-key="{{ e.key }}">
+      <span class="n-ev__grip-space" aria-hidden="true"></span>
+      <span class="n-ev__time">{% if e.time %}{{ e.time|time:"H:i" }}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-ev__icon"><i class="n-i n-i--{{ leg.icon }}" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ leg.origin.city_name }} → {{ leg.destination.city_name }}</p>
+        <p class="n-ev__meta">{{ leg.mode_label }}{% if leg.number %} · {{ leg.number }}{% endif %}{% if leg.operator %} · {{ leg.operator }}{% endif %}{% if leg.shown_arrive %} · arrives {{ leg.shown_arrive }}{% if leg.shown_next_day %} the next day{% endif %}{% endif %}</p>
+        <p class="n-ev__meta">{{ leg.origin.name }} → {{ leg.destination.name }}</p>
+        <p class="n-ev__badges">{% include "manage/_status_badge.html" with plan=leg %}{% if leg.seat_class %}<span class="badge">{{ leg.seat_class }}</span>{% endif %}{% if leg.booking_ref %}<span class="badge">Ref {{ leg.booking_ref }}</span>{% endif %}</p>
+      </div>
+      <a class="n-ev__edit" href="{% url 'manage:leg_edit' trip.pk leg.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit transport" aria-label="Edit {{ leg.mode_label }} {{ leg.origin.city_name }} to {{ leg.destination.city_name }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+    </li>
+    {% endwith %}{% elif e.kind == "item" %}{% with item=e.obj %}
+    <li class="n-ev n-ev--item" data-key="{{ e.key }}" data-movable>
+      <button type="button" class="n-ev__grip" data-grip aria-label="Move {{ item.title }}" aria-describedby="move-help"></button>
+      <span class="n-ev__time" data-time>{% if e.time %}{{ e.time|time:"H:i" }}{% if item.end_time %}<span class="n-dim">–{{ item.end_time|time:"H:i" }}</span>{% endif %}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-ev__icon"><i class="n-i n-i--pin" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ item.title }}</p>
+        {% if item.place or not e.time %}<p class="n-ev__meta">{% if not e.time %}{{ item.get_block_display }}{% if item.place %} · {% endif %}{% endif %}{% if item.place %}{{ item.place.name }}{% endif %}</p>{% endif %}
+        {% if item.description %}<p class="n-ev__meta n-ev__desc">{{ item.description|truncatechars:160 }}</p>{% endif %}
+        <p class="n-ev__badges">{% include "manage/_status_badge.html" with plan=item %}</p>
+      </div>
+      <a class="n-ev__edit" href="{% url 'manage:item_edit' trip.pk item.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit activity" aria-label="Edit {{ item.title }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+    </li>
+    {% endwith %}{% else %}{% with stay=e.obj %}
+    <li class="n-ev n-ev--stay{% if e.moved %} is-moved{% endif %}" data-key="{{ e.key }}" data-movable>
+      <button type="button" class="n-ev__grip" data-grip aria-label="Move arriving at {{ stay.name|default:stay.label }}" aria-describedby="move-help"></button>
+      <span class="n-ev__time" data-time>{% if e.time %}{{ e.time|time:"H:i" }}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-ev__icon"><i class="n-i n-i--bed" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{% if e.moved %}Arrive{% else %}Check in{% endif %} · {{ stay.name|default:stay.label }}</p>
+        <p class="n-ev__meta">{% if e.moved %}Planned arrival{% if stay.check_in_time %} · check-in from {{ stay.check_in_time|time:"H:i" }}{% endif %} · <button type="button" class="n-ev__reset" data-reset-arrival="{{ e.key }}">Back to check-in time</button>{% else %}{{ stay.label }}{% if stay.city and stay.city.name not in stay.label %} · {{ stay.city.name }}{% endif %}{% if not e.time %} · no check-in time yet{% endif %}{% endif %}</p>
+      </div>
+      <a class="n-ev__edit" href="{% url 'manage:stay_edit' trip.pk stay.pk %}?{{ d.panel_query }}" data-panel-form data-title="Edit stay" aria-label="Edit {{ stay.name|default:stay.label }}"><i class="n-i n-i--edit" aria-hidden="true"></i></a>
+    </li>
+    {% endwith %}{% endif %}
+    {% empty %}
+    {% if not d.all_day %}<li class="n-evs__empty">Nothing planned for this day yet. Use Add to plan transport, an activity or a stay.</li>{% endif %}
+    {% endfor %}
+  </ol>
+  <p class="n-dayp__foot small"><a href="{% url 'manage:day' trip.pk d.date|date:'Y-m-d' %}">This day's own page</a> · hidden plans stay on <a href="{% url 'manage:legs' trip.pk %}">Transport</a>, <a href="{% url 'manage:activities' trip.pk %}">Activities</a> and <a href="{% url 'manage:stays' trip.pk %}">Stays</a></p>
+</section>

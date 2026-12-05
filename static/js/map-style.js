@@ -240,7 +240,8 @@
 
   // Room around what a map shows: pad on every side, and more where something floats over the map (the New look's
   // header, and its panels over a full-page map: [data-map-overlay]). A wide band at the top or foot pads that edge;
-  // a panel along the left or right pads that side. Beside the map (the Original look, phones) nothing overlaps.
+  // a panel on the left or right pads that side, as far as its far edge (the itinerary and its day panel side by side
+  // pad the left as far as the day panel). Beside the map (the Original look, phones) nothing overlaps.
   function frame(map, pad) {
     var box = map.getContainer().getBoundingClientRect(), edge = { top: 0, right: 0, bottom: 0, left: 0 };
     document.querySelectorAll("[data-map-overlay]").forEach(function (panel) {
@@ -251,8 +252,8 @@
       if (right - left > box.width * 0.6 || bottom - top < box.height * 0.3) {   // a band across, or a short bar: it pads its edge
         if ((top + bottom) / 2 < box.top + box.height / 2) edge.top = Math.max(edge.top, bottom - box.top);
         else edge.bottom = Math.max(edge.bottom, box.bottom - top);
-      } else if (left <= box.left + 40) edge.left = Math.max(edge.left, right - box.left);
-      else if (right >= box.right - 40) edge.right = Math.max(edge.right, box.right - left);
+      } else if ((left + right) / 2 < box.left + box.width / 2) edge.left = Math.max(edge.left, right - box.left);   // the left side (panels side by side: the outer one's edge)
+      else edge.right = Math.max(edge.right, box.right - left);
     });
     var room = function (n) { return Math.min(n, box.width * 0.7); };
     return { paddingTopLeft: [pad + room(edge.left), pad + edge.top], paddingBottomRight: [pad + room(edge.right), pad + edge.bottom] };

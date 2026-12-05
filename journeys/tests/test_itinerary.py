@@ -4,15 +4,17 @@ order; Add and Edit open their forms inside the panel. A plan is visible on the 
 an all-day activity titles its day."""
 
 import importlib
+import json
 from datetime import date, time
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from journeys import presenters
+from journeys import day_moves, presenters
 from journeys.forms import ItemForm
-from journeys.models import Item, Leg, Stay
+from journeys.models import Item, Leg, Stay, Trip
 
 from .factories import sample_trip
 
@@ -137,3 +139,190 @@ class SpreadsheetNotesTests(TestCase):
         self.assertEqual(strip("The spreadsheet says 'Guilin'; Guilin station is assumed (Guilin North is the other one). Please confirm."), "")
         self.assertEqual(strip("Seats 5A and 5B. The spreadsheet says 'Chengdu'; Chengdu East is assumed. Please confirm."), "Seats 5A and 5B.")
         self.assertEqual(strip("Seats 5A and 5B."), "Seats 5A and 5B.")
+
+
+class DayPanelStaysTests(TestCase):
+    """The day panel's stays block (Aaron, 5 Dec 2026): the hotel you leave with its check-out time, the one you arrive
+    at with its check-in time and a small link to the metro directions, or the one you're staying in; check-out is no
+    longer on the timeline, and the hotel you arrive at is, at its planned arrival (else its check-in time)."""
+
+    def setUp(self):
+        self.trip, self.places = sample_trip()
+        self.trip.end_date = date(2027, 1, 5)
+        self.trip.save()
+        for day in (4, 5):
+            self.trip.days.get_or_create(date=date(2027, 1, day))
+        self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
+        self.client.cookies["planner_look"] = "new"
+        self.url = reverse("manage:trip", args=[self.trip.pk])
+        self.first = Stay.objects.get()
+        Stay.objects.filter(pk=self.first.pk).update(name="Ritz-Carlton Hong Kong", check_in_time=time(15, 0), check_out_time=time(11, 0))
+        self.second = Stay.objects.create(trip=self.trip, label="Shenzhen", name="Futian Hotel", city=self.places["shenzhen"],
+                                          check_in_date=date(2027, 1, 2), check_out_date=date(2027, 1, 5), check_in_time=time(14, 0))
+
+    def day(self, number):
+        return next(d for d in presenters.planner_days(self.trip) if d["number"] == number)
+
+    def test_leaving_arriving_and_staying(self):
+        moving = self.day(2)["stays"]
+        self.assertEqual([(row["kind"], row["stay"].label, row.get("time")) for row in moving],
+                         [("out", "Hong Kong 1", time(11, 0)), ("in", "Shenzhen", time(14, 0))])
+        self.assertEqual(moving[1]["meta"], "Shenzhen · 3 nights")
+        staying = self.day(3)["stays"]
+        self.assertEqual([(row["kind"], row["night"], row["nights"]) for row in staying], [("staying", 2, 3)])
+        kinds = [event["kind"] for event in self.day(2)["events"]]
+        self.assertNotIn("check_out", kinds)   # leaving is in the stays block only
+        self.assertEqual(kinds, ["leg", "check_in"])
+        page = self.client.get(self.url + "?day=2").content.decode()
+        self.assertIn('class="n-stays"', page)
+        self.assertIn("Futian Hotel", page)
+        self.assertIn('<span class="n-stays__time">11:00</span>', page)
+        self.assertIn('<span class="n-stays__time">14:00</span>', page)
+        self.assertIn("night 2 of 3", page)
+
+    def test_a_hidden_stay_is_not_in_the_block(self):
+        Stay.objects.filter(pk=self.second.pk).update(visible=False)
+        self.assertEqual([row["kind"] for row in self.day(2)["stays"]], ["out"])
+        self.assertEqual(self.day(3)["stays"], [])
+
+    def test_the_way_to_the_hotel_you_arrive_at(self):
+        def with_metro(trip, stays, exact=True):
+            stays = list(stays)
+            for stay in stays:
+                stay.metro_view = {"station": {"name": "Futian"}, "arrival": {"leg_id": 0, "url": "https://www.metroman.cn/en/maps/shenzhen?from=a&to=b",
+                                   "station": "Shenzhen North", "same": False, "route": {"duration": "25 min"}}} if stay.pk == self.second.pk else {}
+            return stays
+        with mock.patch("journeys.presenters.metro.for_stays", side_effect=with_metro):
+            page = self.client.get(self.url).content.decode()
+        self.assertIn('href="https://www.metroman.cn/en/maps/shenzhen?from=a&amp;to=b"', page)
+        self.assertIn("Metro: Shenzhen North → Futian · 25 min", page)
+
+    def test_the_hotel_you_arrive_at_is_on_the_timeline_at_its_arrival(self):
+        check_in = next(e for e in self.day(2)["events"] if e["kind"] == "check_in")
+        self.assertEqual((check_in["time"], check_in["key"], check_in["moved"]), (time(14, 0), f"stay:{self.second.pk}", False))
+        Stay.objects.filter(pk=self.second.pk).update(arrival_time=time(9, 0))
+        check_in = next(e for e in self.day(2)["events"] if e["kind"] == "check_in")
+        self.assertEqual((check_in["time"], check_in["moved"]), (time(9, 0), True))
+        self.assertEqual([e["kind"] for e in self.day(2)["events"]], ["leg", "check_in"])   # 07:20 train, then 09:00
+        page = self.client.get(self.url).content.decode()
+        self.assertIn("Arrive · Futian Hotel", page)
+        self.assertIn("check-in from 14:00", page)
+        self.assertIn('<span class="n-stays__time">14:00</span>', page)   # the booked check-in time stays in the block
+
+    def test_the_stay_form_has_the_arrival(self):
+        form = self.client.get(reverse("manage:stay_edit", args=[self.trip.pk, self.second.pk]))
+        self.assertContains(form, 'name="arrival_time"')
+
+
+class FittingTests(TestCase):
+    """day_moves.fit: where a dropped plan's time goes."""
+
+    def span(self, at, end=None):
+        return {"at": at, "end": end}
+
+    def test_after_the_plan_above_ends(self):
+        self.assertEqual(day_moves.fit(self.span(9 * 60, 10 * 60 + 32), self.span(13 * 60), 60), 10 * 60 + 35)   # rounded up
+        self.assertEqual(day_moves.fit(self.span(9 * 60), self.span(13 * 60), 60), 10 * 60)   # no end: an hour after it starts
+
+    def test_at_the_top_it_ends_when_the_first_plan_starts(self):
+        self.assertEqual(day_moves.fit(None, self.span(9 * 60), 90), 7 * 60 + 30)
+        self.assertEqual(day_moves.fit(None, self.span(9 * 60), None), 8 * 60)
+        self.assertEqual(day_moves.fit(None, self.span(30), 90), 0)   # not before the day starts
+
+    def test_no_room_halfway(self):
+        self.assertEqual(day_moves.fit(self.span(10 * 60), self.span(10 * 60 + 30), None), 10 * 60 + 15)
+        self.assertEqual(day_moves.fit(self.span(10 * 60), self.span(10 * 60), None), 10 * 60)
+
+    def test_within_the_day(self):
+        self.assertEqual(day_moves.fit(self.span(23 * 60 + 30), None, None), 23 * 60 + 55)
+        self.assertIsNone(day_moves.fit(None, None, 60))
+
+
+class DayMoveTests(TestCase):
+    """Picking up an activity, or the hotel you arrive at, and dropping it elsewhere in the day (manage:day_move)."""
+
+    def setUp(self):
+        self.trip, self.places = sample_trip()
+        self.client.force_login(get_user_model().objects.create_superuser("aaron", "aaron@example.com", None))
+        self.client.cookies["planner_look"] = "new"
+        self.day1 = self.trip.days.get(date=date(2027, 1, 1))
+        self.url = reverse("manage:day_move", args=[self.trip.pk, "2027-01-01"])
+        self.flight = Leg.objects.get(number="CX156")
+        self.walk = Item.objects.get(title="Harbour walk")   # 19:00
+        self.lunch = Item.objects.create(day=self.day1, title="Dim sum", start_time=time(11, 0), end_time=time(12, 30))
+        self.stay = Stay.objects.get()
+        Stay.objects.filter(pk=self.stay.pk).update(check_in_time=time(15, 0))
+
+    def order(self):
+        day = next(d for d in presenters.planner_days(self.trip) if d["date"] == date(2027, 1, 1))
+        return [event["key"] for event in day["events"]]
+
+    def post(self, body):
+        return self.client.post(self.url, json.dumps(body), content_type="application/json")
+
+    def test_the_grips(self):
+        page = self.client.get(reverse("manage:trip", args=[self.trip.pk])).content.decode()
+        self.assertIn(f'data-key="item:{self.walk.pk}" data-movable', page)
+        self.assertIn(f'data-key="stay:{self.stay.pk}" data-movable', page)
+        self.assertIn(f'data-key="leg:{self.flight.pk}">', page)   # journeys keep their times: no grip
+        self.assertIn(f'data-move-url="{self.url}"', page)
+        self.assertIn("js/day-moves.js", page)
+
+    def test_an_activity_takes_a_time_that_fits(self):
+        self.assertEqual(self.order(), [f"leg:{self.flight.pk}", f"item:{self.lunch.pk}", f"stay:{self.stay.pk}", f"item:{self.walk.pk}"])
+        # The walk, dropped just after the flight (lands 07:20): it starts then.
+        answer = self.post({"moved": f"item:{self.walk.pk}", "order": [f"leg:{self.flight.pk}", f"item:{self.walk.pk}", f"item:{self.lunch.pk}", f"stay:{self.stay.pk}"]})
+        self.assertEqual(answer.status_code, 200)
+        data = answer.json()
+        self.assertEqual(data["time"], "07:20")
+        self.assertEqual(data["undo"], {"start": "19:00", "end": None})
+        self.assertEqual(Item.objects.get(pk=self.walk.pk).start_time, time(7, 20))
+        self.assertIn(f'data-key="item:{self.walk.pk}"', data["plan"])
+        self.assertIn('id="day-1"', data["row"])
+        self.assertEqual(self.order()[1], f"item:{self.walk.pk}")
+        # Dim sum (an hour and a half), dropped last, after the hotel (15:00, no end): an hour later, its length kept.
+        data = self.post({"moved": f"item:{self.lunch.pk}", "order": [f"leg:{self.flight.pk}", f"item:{self.walk.pk}", f"stay:{self.stay.pk}", f"item:{self.lunch.pk}"]}).json()
+        lunch = Item.objects.get(pk=self.lunch.pk)
+        self.assertEqual((lunch.start_time, lunch.end_time, lunch.block), (time(16, 0), time(17, 30), "afternoon"))   # its length kept
+        self.assertEqual(data["time"], "16:00")
+
+    def test_undo(self):
+        data = self.post({"moved": f"item:{self.walk.pk}", "order": [f"leg:{self.flight.pk}", f"item:{self.walk.pk}", f"item:{self.lunch.pk}", f"stay:{self.stay.pk}"]}).json()
+        back = self.post({"moved": f"item:{self.walk.pk}", "undo": data["undo"]})
+        self.assertTrue(back.json()["undone"])
+        self.assertEqual(Item.objects.get(pk=self.walk.pk).start_time, time(19, 0))
+
+    def test_the_hotel_moves_by_its_arrival(self):
+        data = self.post({"moved": f"stay:{self.stay.pk}", "order": [f"leg:{self.flight.pk}", f"stay:{self.stay.pk}", f"item:{self.lunch.pk}", f"item:{self.walk.pk}"]}).json()
+        stay = Stay.objects.get(pk=self.stay.pk)
+        self.assertEqual((stay.arrival_time, stay.check_in_time), (time(7, 20), time(15, 0)))   # bags in after landing; check-in as booked
+        self.assertEqual(data["undo"], {"arrival": None})
+        self.assertIn("Back to check-in time", data["plan"])
+        self.post({"moved": f"stay:{self.stay.pk}", "undo": {"arrival": None}})   # Back to check-in time
+        self.assertIsNone(Stay.objects.get(pk=self.stay.pk).arrival_time)
+
+    def test_journeys_dont_move(self):
+        self.assertEqual(self.post({"moved": f"leg:{self.flight.pk}", "order": self.order()}).status_code, 400)
+
+    def test_a_page_out_of_date(self):
+        stale = self.post({"moved": f"item:{self.walk.pk}", "order": [f"item:{self.walk.pk}", f"leg:{self.flight.pk}"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertTrue(stale.json()["stale"])
+        self.assertIn("data-day-plan", stale.json()["plan"])
+        self.assertEqual(Item.objects.get(pk=self.walk.pk).start_time, time(19, 0))
+
+    def test_only_this_days_plans_and_your_own_trips(self):
+        other = Item.objects.get(title="Hidden plan")   # day 2
+        self.assertEqual(self.post({"moved": f"item:{other.pk}", "order": self.order() + [f"item:{other.pk}"]}).status_code, 409)
+        theirs, _ = sample_trip_for(get_user_model().objects.create_user("someone", "someone@example.com", "x"))
+        item = Item.objects.filter(day__trip=theirs).first()
+        url = reverse("manage:day_move", args=[theirs.pk, "2027-01-01"])
+        self.assertEqual(self.client.post(url, json.dumps({"moved": f"item:{item.pk}", "order": []}), content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+
+def sample_trip_for(owner):
+    trip = Trip.objects.create(title="Theirs", slug="theirs", start_date=date(2027, 1, 1), end_date=date(2027, 1, 1), owner=owner)
+    day = trip.days.get_or_create(date=date(2027, 1, 1))[0]
+    Item.objects.create(day=day, title="Their plan", start_time=time(9, 0))
+    return trip, day

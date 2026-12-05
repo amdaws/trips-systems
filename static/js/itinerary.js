@@ -1,9 +1,12 @@
 /*
  * The planner's itinerary, New look (templates/new/manage/trip.html). Pressing a day opens its plan in the day panel,
- * beside the map (on a phone, over the whole screen), and lights the day on the map (js/trip-map.js). In the panel,
+ * which slides out from behind the itinerary and sits beside it (on a phone, over the whole screen), and lights the day
+ * on the map (js/trip-map.js), framed in the room left beside the two. In the panel,
  * Add (transport, an activity or a stay) and each plan's Edit open their forms in the panel itself (?panel=1, the New
  * look's frame without its bars); when a form is done, js/panel-done.js says so and the page comes back with that day
  * open (?day=N), showing the change. The day before and after are a press away; Escape or the cross closes the panel.
+ * Moving plans within a day is js/day-moves.js, which redraws a day's row and panel (so presses are listened for here
+ * on the page, not on each button) and asks window.plannerDays which day is open.
  */
 (function () {
   "use strict";
@@ -39,27 +42,29 @@
     });
   }
 
-  panel.querySelectorAll("[data-add-toggle]").forEach(function (button) {
+  function toggleMenu(button) {
     var menu = document.getElementById(button.getAttribute("aria-controls"));
-    button.addEventListener("click", function () {
-      var open = button.getAttribute("aria-expanded") !== "true";
-      closeMenus(button);
-      button.setAttribute("aria-expanded", open ? "true" : "false");
-      menu.hidden = !open;
-      if (open) menu.querySelector("a").focus();
-    });
-    menu.addEventListener("keydown", function (event) {
-      var options = Array.prototype.slice.call(menu.querySelectorAll("a"));
-      var at = options.indexOf(document.activeElement);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        options[(at + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length].focus();
-      } else if (event.key === "Escape") {
-        event.stopPropagation();
-        closeMenus();
-        button.focus();
-      }
-    });
+    var open = button.getAttribute("aria-expanded") !== "true";
+    closeMenus(button);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    menu.hidden = !open;
+    if (open) menu.querySelector("a").focus();
+  }
+
+  panel.addEventListener("keydown", function (event) {
+    var menu = event.target.closest(".n-add__menu");
+    if (!menu) return;
+    var button = menu.parentNode.querySelector("[data-add-toggle]");
+    var options = Array.prototype.slice.call(menu.querySelectorAll("a"));
+    var at = options.indexOf(document.activeElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      options[(at + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length].focus();
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      closeMenus();
+      button.focus();
+    }
   });
 
   document.addEventListener("click", function (event) {
@@ -115,6 +120,8 @@
   });
 
   panel.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-add-toggle]");
+    if (toggle) { toggleMenu(toggle); return; }
     var link = event.target.closest("[data-panel-form]");
     if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
       event.preventDefault();
@@ -128,57 +135,79 @@
       return;
     }
     var step = event.target.closest("[data-step-day]");
-    if (step) { openDay(step.getAttribute("data-step-day")); onMap(current); return; }
+    if (step) { openDay(step.getAttribute("data-step-day")); return; }
     if (event.target.closest("[data-close-day]")) closeDay();
   });
 
   // ---- Opening and closing a day ----
-  function openDay(day, focus) {
-    var section = plan(day);
-    if (!section) return;
-    closeMenus();
-    hideForm();
-    panel.querySelectorAll("[data-day-plan]").forEach(function (other) { other.hidden = other !== section; });
-    panel.hidden = false;
-    document.body.classList.add("has-day-panel");
-    current = String(day);
+  var closing = null;
+
+  function markOpen() {   // the open day's row in the itinerary (again, after js/day-moves.js redraws it)
     openers().forEach(function (button) {
       var on = button.getAttribute("data-open-day") === current;
       button.setAttribute("aria-expanded", on ? "true" : "false");
       var row = button.closest(".n-itin__day");
       if (row) row.classList.toggle("is-open", on);
     });
+  }
+
+  function still() {   // less motion asked for, here or in the Hub's Animations choice
+    return root.getAttribute("data-motion") === "off" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function afterMotion(then) {   // once the panel has slid into place (at once if there is no motion)
+    if (still()) { then(); return; }
+    var done = false, finish = function () { if (!done) { done = true; panel.removeEventListener("animationend", onEnd); then(); } };
+    var onEnd = function (event) { if (event.target === panel) finish(); };
+    panel.addEventListener("animationend", onEnd);
+    window.setTimeout(finish, 520);
+  }
+
+  function openDay(day, focus) {
+    var section = plan(day);
+    if (!section) return;
+    var wasOpen = !panel.hidden && !closing;
+    if (closing) { window.clearTimeout(closing); closing = null; panel.classList.remove("is-closing"); }
+    closeMenus();
+    hideForm();
+    panel.querySelectorAll("[data-day-plan]").forEach(function (other) { other.hidden = other !== section; });
+    panel.hidden = false;
+    document.body.classList.add("has-day-panel");
+    current = String(day);
+    markOpen();
     section.scrollTop = 0;
     rememberDay(current);
     if (focus !== false) section.querySelector(".n-dayp__title").focus({ preventScroll: true });
+    if (wasOpen) onMap(current); else afterMotion(function () { if (current === String(day)) onMap(current); });
   }
 
   function closeDay() {
-    if (panel.hidden) return;
+    if (panel.hidden || closing) return;
     var day = current;
     closeMenus();
-    hideForm();
-    panel.hidden = true;
-    document.body.classList.remove("has-day-panel");
-    openers().forEach(function (button) {
-      button.setAttribute("aria-expanded", "false");
-      var row = button.closest(".n-itin__day");
-      if (row) row.classList.remove("is-open");
-    });
     current = null;
+    markOpen();
     rememberDay(null);
-    onMap(day);   // fitted again, now that the panel is out of the way
+    panel.classList.add("is-closing");
+    var finish = function () {   // slid back behind the itinerary: gone
+      closing = null;
+      panel.classList.remove("is-closing");
+      hideForm();
+      panel.hidden = true;
+      document.body.classList.remove("has-day-panel");
+      onMap(day);   // fitted again, now that the panel is out of the way
+    };
+    closing = window.setTimeout(finish, still() ? 0 : 290);
     var back = document.querySelector('[data-open-day="' + day + '"]');
     if (back) back.focus({ preventScroll: true });
   }
 
-  openers().forEach(function (button) {
-    button.addEventListener("click", function () {
-      var day = button.getAttribute("data-open-day");
-      if (day === current && !panel.hidden) { closeDay(); return; }
-      openDay(day);
-      onMap(day);   // again, now the panel is open, so the day is framed beside it
-    });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-open-day]");
+    if (!button) return;
+    var day = button.getAttribute("data-open-day");
+    if (day === current && !panel.hidden) { closeDay(); return; }
+    openDay(day);
   });
 
   document.addEventListener("keydown", function (event) {
@@ -187,8 +216,12 @@
 
   if (panel.getAttribute("data-open")) {   // ?day=N: come back to the day
     openDay(panel.getAttribute("data-open"), false);
-    onMap(current);
     var row = document.getElementById("day-" + current);
     if (row) row.scrollIntoView({ block: "center" });
   }
+
+  window.plannerDays = { current: function () { return current; }, markOpen: markOpen, csrf: function () {
+    var input = panel.querySelector("input[name=csrfmiddlewaretoken]");
+    return input ? input.value : "";
+  } };
 })();

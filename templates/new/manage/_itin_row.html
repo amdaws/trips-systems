@@ -1,0 +1,23 @@
+{% comment %} A day in the itinerary's short list (templates/new/manage/trip.html; drawn again by manage_views.day_move). {% endcomment %}
+<li class="day n-itin__day" id="day-{{ d.number }}" data-day="{{ d.number }}">
+  <span class="n-itin__date" aria-hidden="true"><span class="dayrow__dow">{{ d.date|date:"D" }}</span><span class="dayrow__dom">{{ d.date|date:"j" }}</span><span class="dayrow__mon">{{ d.date|date:"M" }}</span></span>
+  <div class="n-itin__body">
+    <button type="button" class="n-itin__open" data-open-day="{{ d.number }}" data-show-day="{{ d.number }}" aria-controls="day-panel" aria-expanded="false">
+      <span class="n-itin__kicker">Day {{ d.number }}<span class="visually-hidden">, {{ d.date|date:"l j F" }}</span></span>
+      <span class="n-itin__title">{% if d.title %}{{ d.title }}{% else %}<span class="n-dim">Nothing planned yet</span>{% endif %}</span>
+    </button>
+    {% if d.legs or d.sleep or d.preview %}
+    <ul class="n-itin__lines">
+      {% for leg in d.legs %}
+      <li class="n-itin__move n-ev--{{ leg.mode_class }}"><i class="n-i n-i--{{ leg.icon }}" aria-hidden="true"></i><span><span class="visually-hidden">{{ leg.mode_label }}: </span>{{ leg.origin.city_name }} → {{ leg.destination.city_name }}</span></li>
+      {% endfor %}
+      {% if d.sleep %}<li class="n-itin__sleep"><i class="n-i n-i--bed" aria-hidden="true"></i><span><span class="visually-hidden">Overnight: </span>{{ d.sleep.city }}{% if d.sleep.name %} <span class="n-dim">({{ d.sleep.name }})</span>{% endif %}</span></li>{% endif %}
+      {% for item in d.preview %}
+      <li class="n-itin__act"><span class="n-itin__time">{% if item.start_time %}{{ item.start_time|time:"H:i" }}{% else %}<span title="{{ item.get_block_display }}">—</span>{% endif %}</span><span>{{ item.title }}</span></li>
+      {% endfor %}
+      {% if d.more %}<li class="n-itin__more">+{{ d.more }} more</li>{% endif %}
+    </ul>
+    {% endif %}
+  </div>
+  <i class="n-i n-i--arrow n-itin__go" aria-hidden="true"></i>
+</li>

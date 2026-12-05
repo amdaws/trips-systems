@@ -18,6 +18,7 @@ urlpatterns = [
     path("trips/<int:pk>/map.json", v.trip_map, name="trip_map"),
     path("trips/<int:pk>/panel-done/", v.panel_done, name="panel_done"),
     path("trips/<int:pk>/days/<str:day_date>/", v.day_edit, name="day"),
+    path("trips/<int:pk>/days/<str:day_date>/move/", v.day_move, name="day_move"),
     path("trips/<int:pk>/activities/", v.activities, name="activities"),
     path("trips/<int:pk>/activities/bulk/", v.activities_bulk, name="activities_bulk"),
     path("trips/<int:pk>/activities/read-page/", v.api_activity_extract, name="api_activity_extract"),

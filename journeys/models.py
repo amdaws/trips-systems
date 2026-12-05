@@ -767,6 +767,11 @@ class Stay(models.Model):
     check_in_time = models.TimeField(null=True, blank=True)
     check_out_date = models.DateField()
     check_out_time = models.TimeField(null=True, blank=True)
+    arrival_time = models.TimeField(
+        "arrive at the hotel", null=True, blank=True,
+        help_text="When you plan to get there on the day you check in, for that day's plan (to leave bags before "
+                  "check-in, say). Empty: at its check-in time. Moving the hotel in the itinerary's day panel sets it.",
+    )
     booking_ref = models.CharField("booking reference", max_length=60, blank=True)
     status = models.CharField(max_length=10, choices=BookingStatus.choices, default=BookingStatus.PLANNED)
     added_from = _added_from("added_from")

@@ -10,7 +10,7 @@ import secrets
 import urllib.parse
 from collections import defaultdict
 from pathlib import Path
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -20,6 +20,7 @@ from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -28,7 +29,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core import hub, looks
 
-from . import activity_import, booking_costs, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
+from . import activity_import, booking_costs, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
     BookingImportForm,
     ConfirmationForm,
@@ -360,10 +361,7 @@ def trip_overview(request, pk):
     today = timezone.localdate()
     new_look = looks.current() == looks.NEW
     open_day = request.GET.get("day", "")
-    itinerary = presenters.planner_days(trip) if new_look else None
-    done = reverse("manage:panel_done", args=[trip.pk])
-    for day in itinerary or []:   # a form opened in the day panel shows there (panel=1) and comes back to this day
-        day["panel_query"] = urllib.parse.urlencode({"panel": 1, "next": f"{done}?day={day['number']}"})
+    itinerary = _itinerary(trip) if new_look else None
     context = _context(
         trip, "overview",
         # The New look: each day short, opening into a side panel with everything visible on it (presenters.planner_days);
@@ -378,6 +376,74 @@ def trip_overview(request, pk):
         today=today,
     )
     return render(request, "manage/trip.html", context)
+
+
+def _itinerary(trip):
+    """presenters.planner_days, ready for the New look's itinerary and day panel (manage/_itin_row.html,
+    manage/_day_plan.html): a form opened in the day panel shows there (panel=1) and comes back to its day."""
+    days = presenters.planner_days(trip)
+    done = reverse("manage:panel_done", args=[trip.pk])
+    for index, day in enumerate(days):
+        day["panel_query"] = urllib.parse.urlencode({"panel": 1, "next": f"{done}?day={day['number']}"})
+        day["previous"] = days[index - 1]["number"] if index else None
+        day["following"] = days[index + 1]["number"] if index + 1 < len(days) else None
+    return days
+
+
+def _clock(value):
+    return value.strftime("%H:%M") if value else None
+
+
+def _parse_clock(value):
+    if value in (None, ""):
+        return None
+    try:
+        hour, minute = (int(part) for part in str(value).split(":")[:2])
+        return time(hour, minute)
+    except (TypeError, ValueError):
+        raise Http404
+
+
+@staff_required
+@require_POST
+def day_move(request, pk, day_date):
+    """An activity, or the hotel you arrive at, picked up and dropped in the itinerary's day panel (js/day-moves.js):
+    JSON {"moved": "item:12", "order": [the day's timeline keys, as the page now shows them]} gives it a time that fits
+    there (day_moves.py); {"moved": ..., "undo": {...}} puts it back. Answers with its new time, what undoes it, and the
+    day's row and panel drawn again ("stale" if the day had changed elsewhere: the page shows it as it now is)."""
+    trip = _trip(request, pk)
+    date_ = _parse_day(day_date)
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"error": "Not understood."}, status=400)
+    moved = str(body.get("moved", "")) if isinstance(body, dict) else ""
+    day = next((d for d in _itinerary(trip) if d["date"] == date_), None)
+    if day is None:
+        raise Http404
+    if not re.fullmatch(r"(item|stay):\d+", moved):
+        return JsonResponse({"error": "Not understood."}, status=400)
+    answer, status = {}, 200
+    try:
+        if isinstance(body.get("undo"), dict):
+            was = body["undo"]
+            day_moves.undo(trip, moved, {key: _parse_clock(was.get(key)) for key in ("start", "end", "arrival") if key in was})
+            answer["undone"] = True
+        else:
+            order = body.get("order")
+            if not isinstance(order, list) or not all(isinstance(key, str) for key in order):
+                return JsonResponse({"error": "Not understood."}, status=400)
+            was, now = day_moves.move(day, moved, order)
+            answer.update(time=_clock(now.get("start") or now.get("arrival")), undo={key: _clock(value) for key, value in was.items()})
+    except day_moves.Stale:
+        answer, status = {"stale": True}, 409
+    except (KeyError, Item.DoesNotExist, Stay.DoesNotExist):
+        raise Http404
+    day = next(d for d in _itinerary(trip) if d["date"] == date_)
+    context = {"trip": trip, "d": day}
+    answer.update(row=render_to_string("new/manage/_itin_row.html", context, request),
+                  plan=render_to_string("new/manage/_day_plan.html", context, request))
+    return JsonResponse(answer, status=status)
 
 
 @staff_required

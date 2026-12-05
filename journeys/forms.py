@@ -333,17 +333,18 @@ class StayForm(BookingCostMixin, forms.ModelForm):
         model = Stay
         fields = [
             "label", "kind", "name", "city", "location", "address", "name_local", "address_local", "check_in_date", "check_in_time",
-            "check_out_date", "check_out_time", "status", "booking_ref", "nearest_metro", "url", "phone", "email", "notes", "visible",
+            "check_out_date", "check_out_time", "arrival_time", "status", "booking_ref", "nearest_metro", "url", "phone", "email", "notes",
+            "visible",
         ]
         widgets = {
-            "check_in_date": DATE, "check_out_date": DATE, "check_in_time": TIME, "check_out_time": TIME,
+            "check_in_date": DATE, "check_out_date": DATE, "check_in_time": TIME, "check_out_time": TIME, "arrival_time": TIME,
             "address": forms.Textarea(attrs={"rows": 2}), "address_local": forms.Textarea(attrs={"rows": 2, "lang": "zh"}),
             "name_local": forms.TextInput(attrs={"lang": "zh"}), "notes": forms.Textarea(attrs={"rows": 3}),
         }
         help_texts = {
             "nearest_metro": "Optional, e.g. 'Futian, Exit D'. Left empty, the station nearest the hotel is found from its address.",
         }
-        field_classes = {"check_in_time": Time24Field, "check_out_time": Time24Field}
+        field_classes = {"check_in_time": Time24Field, "check_out_time": Time24Field, "arrival_time": Time24Field}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

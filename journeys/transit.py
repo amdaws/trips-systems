@@ -242,8 +242,9 @@ def planner_link(network_obj):
 
 
 def _scratch():
-    """Where big downloads go: on disk beside the database (/tmp is memory on the server)."""
-    folder = Path(settings.DATABASES["default"]["NAME"]).with_name("downloads")
+    """Where big downloads go: on disk in the planner's data folder (/tmp is memory on the server). Not beside the
+    database: since the database moved to MySQL its "name" is no file, and that put them in the read-only app folder."""
+    folder = Path(settings.DATA_DIR) / "downloads"
     folder.mkdir(mode=0o750, exist_ok=True)
     return folder
 

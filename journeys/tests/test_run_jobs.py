@@ -42,3 +42,15 @@ class PartsTests(TestCase):
         self.assertEqual(len(budgets), 1)
         self.assertGreater(budgets[0], longest)   # a walking network waits for 900 seconds of room
         self.assertIn("--part live", script)
+
+
+class DownloadFolderTests(TestCase):
+    def test_timetable_downloads_go_to_the_data_folder(self):
+        from journeys import transit
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        databases = {**settings.DATABASES, "default": {**settings.DATABASES["default"], "NAME": "planner"}}   # MySQL: a name, not a file
+        with override_settings(DATA_DIR=Path(folder.name), DATABASES=databases):
+            self.assertEqual(transit._scratch(), Path(folder.name) / "downloads")
+        self.assertTrue((Path(folder.name) / "downloads").is_dir())

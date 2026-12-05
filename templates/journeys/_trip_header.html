@@ -75,6 +75,7 @@
     </div>
     <nav class="tablist no-print" aria-label="Trip pages">
       <a href="{{ urls.trip }}"{% if tab == "itinerary" %} aria-current="page"{% endif %}>Itinerary</a>
+      {% if urls.dates %}<a href="{{ urls.dates }}"{% if tab == "calendar" %} aria-current="page"{% endif %}>Calendar</a>{% endif %}
       {% if stay_count %}<a href="{{ urls.stays }}"{% if tab == "stays" %} aria-current="page"{% endif %}>Stays <span class="tablist__count">{{ stay_count }}</span></a>{% endif %}
       {% if activity_count %}<a href="{{ urls.activities }}"{% if tab == "activities" %} aria-current="page"{% endif %}>Activities <span class="tablist__count">{{ activity_count }}</span></a>{% endif %}
     </nav>

@@ -21,6 +21,7 @@
     <p class="muted small">{{ trip.start_date|date:"D j M Y" }} – {{ trip.end_date|date:"D j M Y" }} · {{ trip.duration_days }} days</p>
     <nav class="tabs" aria-label="Trip sections">
       <a href="{% url 'manage:trip' trip.pk %}"{% if tab == 'overview' %} aria-current="page"{% endif %}>Itinerary</a>
+      <a href="{% url 'manage:calendar' trip.pk %}"{% if tab == 'calendar' %} aria-current="page"{% endif %}>Calendar</a>
       <a href="{% url 'manage:activities' trip.pk %}"{% if tab == 'activities' %} aria-current="page"{% endif %}>Activities</a>
       <a href="{% url 'manage:legs' trip.pk %}"{% if tab == 'transport' %} aria-current="page"{% endif %}>Transport</a>
       <a href="{% url 'manage:stays' trip.pk %}"{% if tab == 'stays' %} aria-current="page"{% endif %}>Stays</a>

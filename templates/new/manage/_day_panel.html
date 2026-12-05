@@ -1,0 +1,20 @@
+{% comment %} The day panel, on the itinerary (it slides out from beside it, over the map) and on the Calendar (panel_class
+   n-dayp--cal: over the page's right side); on a phone, a sheet over the whole screen. Its days are manage/_day_plan.html;
+   activities and the hotel you arrive at move by pick up and drop (js/day-moves.js); a form done, the page at panel_url
+   comes back with the day open (?day=N). js/itinerary.js runs it. {% endcomment %}
+<aside class="n-dayp {{ panel_class }}" id="day-panel" aria-label="The day's plan" data-map-overlay data-trip-url="{{ panel_url }}"{% if open_day %} data-open="{{ open_day }}"{% endif %} hidden>
+  {% csrf_token %}
+  <p class="visually-hidden" id="move-help">Drag it up or down to move it; or press Space, then the up and down arrows, then Space again to drop it there (Escape puts it back). It takes a time that fits where it lands.</p>
+  {% for d in itinerary %}{% include "manage/_day_plan.html" %}{% endfor %}
+  <div class="n-dayp__toast" data-move-status role="status" aria-live="polite" hidden></div>
+  <p class="visually-hidden" data-move-say aria-live="assertive"></p>
+
+  <div class="n-dayp__form" data-panel-frame hidden>
+    <div class="n-dayp__formbar">
+      <button type="button" class="btn btn--small" data-panel-back><i class="n-i n-i--back" aria-hidden="true"></i>The day</button>
+      <span class="n-dayp__formtitle" data-panel-title></span>
+      <button type="button" class="n-dayp__close" data-close-day aria-label="Close"><i class="n-i n-i--close" aria-hidden="true"></i></button>
+    </div>
+    <iframe class="n-dayp__frame" title="Form" data-panel-iframe></iframe>
+  </div>
+</aside>

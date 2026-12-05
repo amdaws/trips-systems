@@ -447,6 +447,22 @@ def day_move(request, pk, day_date):
 
 
 @staff_required
+def calendar(request, pk):
+    """The trip's Calendar (Aaron, 5 Dec 2026): each month of the trip as a grid, a dot on each date for each kind of
+    plan visible on the itinerary that day (presenters.calendar_months). In the New look a date opens its day panel
+    right there, as on the itinerary (manage/_day_panel.html: Edit, Add, moving plans); in the Original, a list of the
+    dates with plans follows the months."""
+    trip = _trip(request, pk)
+    open_day = request.GET.get("day", "")
+    days = _itinerary(trip)
+    return render(request, "manage/calendar.html", _context(
+        trip, "calendar", itinerary=days, months=presenters.calendar_months(days, timezone.localdate()),
+        kinds=presenters.CALENDAR_KINDS, open_day=int(open_day) if open_day.isdigit() else None,
+        panel_url=reverse("manage:calendar", args=[trip.pk]),
+    ))
+
+
+@staff_required
 def trip_map(request, pk):
     return JsonResponse(presenters.map_data(_trip(request, pk), private=True))
 

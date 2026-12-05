@@ -32,13 +32,13 @@ class LooksTests(TestCase):
         self.day = self.trip.days.order_by("date").first().date.isoformat()
         leg, stay, item = self.trip.legs.first(), self.trip.stays.first(), self.trip.days.order_by("date").first().items.first()
         self.planner_pages = [reverse("manage:dashboard"), reverse("manage:trip_create"), reverse("manage:imports"), reverse("manage:capture")] + [
-            reverse(f"manage:{name}", args=[t]) for name in ("trip", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
+            reverse(f"manage:{name}", args=[t]) for name in ("trip", "calendar", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
                                                               "budget", "budget_create", "checklist", "taxi_cards", "check", "guides", "documents")
         ] + [reverse("manage:day", args=[t, self.day]), reverse("manage:leg_edit", args=[t, leg.pk]), reverse("manage:stay_edit", args=[t, stay.pk]),
              reverse("manage:item_edit", args=[t, item.pk])]
         self.public_pages = [reverse("core:home"), reverse("core:journey"), reverse("core:legals"), reverse("core:changelog"),
                              reverse("journeys:trip", args=[self.trip.slug]), reverse("journeys:stays", args=[self.trip.slug]),
-                             reverse("journeys:activities", args=[self.trip.slug])]
+                             reverse("journeys:activities", args=[self.trip.slug]), reverse("journeys:dates", args=[self.trip.slug])]
 
     def get(self, url, look, signed_in=True):
         if look == "new":
@@ -76,7 +76,7 @@ class LooksTests(TestCase):
                 self.assertIn('data-look="new"', response.content.decode())
 
     def test_in_the_new_look_every_section_of_a_trip_is_along_the_top(self):
-        names = ["Itinerary", "Activities", "Transport", "Stays", "Guides", "Budget", "Checklist", "Check", "Documents", "Settings"]
+        names = ["Itinerary", "Calendar", "Activities", "Transport", "Stays", "Guides", "Budget", "Checklist", "Check", "Documents", "Settings"]
         for url in [u for u in self.planner_pages if f"/trips/{self.trip.pk}/" in u]:
             with self.subTest(url):
                 page = self.get(url, "new").content.decode()

@@ -5,7 +5,8 @@
  * Add (transport, an activity or a stay) and each plan's Edit open their forms in the panel itself (?panel=1, the New
  * look's frame without its bars); when a form is done, js/panel-done.js says so and the page comes back with that day
  * open (?day=N), showing the change. The day before and after are a press away; Escape or the cross closes the panel.
- * Moving plans within a day is js/day-moves.js, which redraws a day's row and panel (so presses are listened for here
+ * The Calendar pages use the same panel (a date's button opens it): the planner's with its forms, the public one read
+ * only, with no forms. Moving plans within a day is js/day-moves.js, which redraws a day's row and panel (so presses are listened for here
  * on the page, not on each button) and asks window.plannerDays which day is open.
  */
 (function () {
@@ -73,6 +74,7 @@
 
   // ---- The forms, inside the panel ----
   function copyScheme() {   // light or dark as the itinerary, also when it changes while a form is open
+    if (!frame) return;
     try {
       var doc = frame.contentDocument && frame.contentDocument.documentElement;
       if (!doc) return;
@@ -95,14 +97,14 @@
   }
 
   function hideForm() {
-    if (frameBox.hidden) return;
+    if (!frameBox || frameBox.hidden) return;
     frameBox.hidden = true;
     panel.classList.remove("is-form");
     frame.removeAttribute("src");
     if (current) plan(current).hidden = false;
   }
 
-  frame.addEventListener("load", function () {
+  if (frame) frame.addEventListener("load", function () {
     copyScheme();
     try {   // a link inside a form that leads elsewhere in the planner (no ?panel=1 any more): go there, as the whole page
       var where = frame.contentWindow.location;
@@ -111,7 +113,7 @@
       }
     } catch (e) { /* another site's page: leave it */ }
   });
-  new MutationObserver(copyScheme).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-scheme"] });
+  if (frame) new MutationObserver(copyScheme).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-scheme"] });
 
   window.addEventListener("message", function (event) {   // js/panel-done.js: saved, deleted or left
     if (event.origin !== window.location.origin || !event.data || event.data.type !== "planner:panel-done") return;
@@ -123,7 +125,7 @@
     var toggle = event.target.closest("[data-add-toggle]");
     if (toggle) { toggleMenu(toggle); return; }
     var link = event.target.closest("[data-panel-form]");
-    if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
+    if (link && frameBox && !event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
       event.preventDefault();
       showForm(link);
       return;
@@ -146,7 +148,7 @@
     openers().forEach(function (button) {
       var on = button.getAttribute("data-open-day") === current;
       button.setAttribute("aria-expanded", on ? "true" : "false");
-      var row = button.closest(".n-itin__day");
+      var row = button.closest(".n-itin__day, .cal__cell");   // its row in the itinerary, or its date on the Calendar
       if (row) row.classList.toggle("is-open", on);
     });
   }

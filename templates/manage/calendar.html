@@ -1,0 +1,15 @@
+{% extends "manage/base.html" %}
+{% comment %} A trip's Calendar in the planner, Original look (manage_views.calendar): each month of the trip, a dot on each date
+   for each kind of plan visible on the itinerary that day, then the dates with plans; a date with nothing planned goes
+   to its own page. {% endcomment %}
+
+{% block page_title %}Calendar · {{ trip.title }}{% endblock %}
+
+{% block manage_content %}
+<div class="toolbar">
+  <h2>Calendar</h2>
+</div>
+<p class="muted">Each date of the trip with a dot for each kind of plan on it. Press a date for its plans.</p>
+{% include "journeys/_calendar_months.html" with day_pages=True %}
+{% include "journeys/_calendar_agenda.html" with day_pages=True days=itinerary %}
+{% endblock %}

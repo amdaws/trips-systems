@@ -13,6 +13,7 @@
   <ul class="n-sections" role="list">
     {% with t=tab %}
     <li><a href="{% url 'manage:trip' trip.pk %}"{% if t == 'overview' %} aria-current="page"{% endif %}><i class="n-i n-i--route" aria-hidden="true"></i>Itinerary</a></li>
+    <li><a href="{% url 'manage:calendar' trip.pk %}"{% if t == 'calendar' %} aria-current="page"{% endif %}><i class="n-i n-i--cal" aria-hidden="true"></i>Calendar</a></li>
     <li><a href="{% url 'manage:activities' trip.pk %}"{% if t == 'activities' %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities</a></li>
     <li><a href="{% url 'manage:legs' trip.pk %}"{% if t == 'transport' %} aria-current="page"{% endif %}><i class="n-i n-i--plane" aria-hidden="true"></i>Transport</a></li>
     <li><a href="{% url 'manage:stays' trip.pk %}"{% if t == 'stays' %} aria-current="page"{% endif %}><i class="n-i n-i--bed" aria-hidden="true"></i>Stays</a></li>

@@ -1,0 +1,84 @@
+{% comment %} A day in the public Calendar's panel (new/journeys/calendar.html; presenters.visitor_days), read only: its stays (by
+   their city for visitors, never the hotel), all-day activities, then its journeys and activities by time (journeys as
+   this viewer may see them: rounded times and no numbers for visitors). {% endcomment %}
+<section class="n-dayp__day" data-day-plan="{{ d.number }}" aria-labelledby="day-plan-{{ d.number }}" hidden>
+  <header class="n-dayp__head">
+    <div class="n-dayp__nav">
+      {% if d.previous %}<button type="button" class="n-dayp__step" data-step-day="{{ d.previous }}" aria-label="The day before"><i class="n-i n-i--back" aria-hidden="true"></i></button>{% endif %}
+      <span class="n-dayp__kicker">Day {{ d.number }} · {{ d.date|date:"D j M" }}</span>
+      {% if d.following %}<button type="button" class="n-dayp__step" data-step-day="{{ d.following }}" aria-label="The day after"><i class="n-i n-i--arrow" aria-hidden="true"></i></button>{% endif %}
+      <button type="button" class="n-dayp__close" data-close-day aria-label="Close the day"><i class="n-i n-i--close" aria-hidden="true"></i></button>
+    </div>
+    <h2 class="n-dayp__title" id="day-plan-{{ d.number }}" tabindex="-1">{{ d.title|default:"Nothing planned" }}</h2>
+  </header>
+
+  {% if d.stays %}
+  <section class="n-stays" aria-labelledby="stays-{{ d.number }}">
+    <h3 class="n-label n-stays__label" id="stays-{{ d.number }}">Stays</h3>
+    <ul class="n-stays__list">
+      {% for row in d.stays %}{% with stay=row.stay %}
+      <li class="n-stays__row n-stays__row--{{ row.kind }}">
+        <span class="n-ev__icon n-ev--stay"><i class="n-i n-i--{% if row.kind == 'out' %}out{% else %}bed{% endif %}" aria-hidden="true"></i></span>
+        <div class="n-stays__body">
+          <p class="n-stays__when">{% if row.kind == "out" %}Check out{% elif row.kind == "in" %}Check in{% else %}Staying{% endif %}
+            {% if row.kind == "staying" %}<span class="n-stays__time">night {{ row.night }} of {{ row.nights }}</span>{% elif row.time %}<span class="n-stays__time">{{ row.time|time:"H:i" }}</span>{% endif %}</p>
+          <p class="n-stays__name">{{ row.name }}</p>
+          {% if row.meta %}<p class="n-stays__meta">{{ row.meta }}</p>{% endif %}
+          {% if row.kind == "in" %}{% with m=stay.metro_view %}
+          {% if m.arrival %}<a class="n-stays__way" href="{{ m.arrival.url }}" target="_blank" rel="noopener noreferrer"><i class="n-i n-i--metro" aria-hidden="true"></i>{% if m.arrival.same %}Metro: {{ m.arrival.station }}{% else %}Metro: {{ m.arrival.station }} → {{ m.station.name|default:"the hotel" }}{% endif %}{% if m.arrival.route.duration %} · {{ m.arrival.route.duration }}{% endif %}<span class="visually-hidden"> (MetroMan's map, in a new tab)</span></a>
+          {% elif m.arrival_taxi %}{% with t=m.arrival_taxi %}<p class="n-stays__way"><i class="n-i n-i--{% if t.walk %}walk{% else %}car{% endif %}" aria-hidden="true"></i>{% if t.walk %}Walk from {{ t.place }}: about {{ t.walk }}{% else %}Taxi from {{ t.place }}: about {{ t.minutes }} min{% endif %}</p>{% endwith %}
+          {% endif %}
+          {% endwith %}{% endif %}
+        </div>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if d.all_day %}
+  <ol class="n-evs n-evs--allday" aria-label="All day">
+    {% for item in d.all_day %}
+    <li class="n-ev n-ev--item n-ev--allday">
+      <span class="n-ev__grip-space" aria-hidden="true"></span>
+      <span class="n-ev__time">All day</span>
+      <span class="n-ev__icon"><i class="n-i n-i--pin" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ item.title }}</p>
+        {% if item.place %}<p class="n-ev__meta">{{ item.place.name }}</p>{% endif %}
+        {% if item.description %}<p class="n-ev__meta n-ev__desc">{{ item.description|truncatechars:160 }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  <ol class="n-evs" aria-label="The day by time">
+    {% for e in d.events %}
+    {% if e.kind == "leg" %}{% with leg=e.obj %}
+    <li class="n-ev n-ev--{{ leg.mode_class }}">
+      <span class="n-ev__grip-space" aria-hidden="true"></span>
+      <span class="n-ev__time">{% if leg.shown_depart %}{% if leg.rough %}~{% endif %}{{ leg.shown_depart }}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-ev__icon"><i class="n-i n-i--{{ leg.icon }}" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ leg.origin.city_name }} → {{ leg.destination.city_name }}</p>
+        <p class="n-ev__meta">{{ leg.mode_label }}{% if leg.shown_number %} · {{ leg.shown_number }}{% endif %}{% if leg.shown_arrive %} · arrives {% if leg.rough %}~{% endif %}{{ leg.shown_arrive }}{% if leg.shown_next_day %} the next day{% endif %}{% endif %}</p>
+      </div>
+    </li>
+    {% endwith %}{% else %}{% with item=e.obj %}
+    <li class="n-ev n-ev--item">
+      <span class="n-ev__grip-space" aria-hidden="true"></span>
+      <span class="n-ev__time">{% if e.time %}{{ e.time|time:"H:i" }}{% if item.end_time %}<span class="n-dim">–{{ item.end_time|time:"H:i" }}</span>{% endif %}{% else %}<span class="n-dim">—</span>{% endif %}</span>
+      <span class="n-ev__icon"><i class="n-i n-i--pin" aria-hidden="true"></i></span>
+      <div class="n-ev__body">
+        <p class="n-ev__title">{{ item.title }}</p>
+        {% if item.place or not e.time %}<p class="n-ev__meta">{% if not e.time %}{{ item.get_block_display }}{% if item.place %} · {% endif %}{% endif %}{% if item.place %}{{ item.place.name }}{% endif %}</p>{% endif %}
+        {% if item.description %}<p class="n-ev__meta n-ev__desc">{{ item.description|truncatechars:160 }}</p>{% endif %}
+      </div>
+    </li>
+    {% endwith %}{% endif %}
+    {% empty %}
+    {% if not d.all_day %}<li class="n-evs__empty">Nothing planned for this day.</li>{% endif %}
+    {% endfor %}
+  </ol>
+</section>

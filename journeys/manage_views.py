@@ -1127,8 +1127,8 @@ ACTIVITY_FIELDS = [
     ("meeting_point", "Meeting point"), ("name_local", "Local name"), ("address_local", "Local address"), ("travellers", "Travellers"),
 ]
 TRANSFER_FIELDS = [
-    ("booking_ref", "Booking number"), ("title", "Service"), ("activity_date", "Pick-up date"), ("start_time", "Pick-up time"),
-    ("pickup", "Pick-up"), ("dropoff", "Drop-off"), ("travellers", "Travellers"),
+    ("booking_ref", "Booking number"), ("title", "Service"), ("activity_date", "Departure date"), ("start_time", "Departure time"),
+    ("pickup", "Departure location"), ("dropoff", "Arrival location"), ("travellers", "Travellers"),   # (Aaron, 5 Dec 2026: not pick-up and drop-off)
 ]
 CURRENT = {  # what each detail is called on the activity or leg it's added to
     "activity": {"title": "title", "meeting_point": "address", "start_time": "start_time", "name_local": "name_local",

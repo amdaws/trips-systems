@@ -183,3 +183,13 @@ class LinkFillTests(TestCase):
                              "https://www.tripadvisor.com.au/Attraction_Review-g255060-d256561-Reviews-Sydney_Opera_House-Sydney_New_South_Wales.html")
         self.assertEqual(search.call_args.args[0], "Sydney Opera House, New South Wales")
         self.assertEqual((data["fields"]["name"], data["place"]["name"]), ("Sydney Opera House", "Sydney Opera House"))
+
+
+class TransferLabelTests(TestCase):
+    """The Bookings inbox names a train, bus or transfer booking's details by departure and arrival (Aaron, 5 Dec 2026)."""
+
+    def test_departure_and_arrival(self):
+        from journeys.manage_views import TRANSFER_FIELDS
+        labels = dict(TRANSFER_FIELDS)
+        self.assertEqual([labels["activity_date"], labels["start_time"], labels["pickup"], labels["dropoff"]],
+                         ["Departure date", "Departure time", "Departure location", "Arrival location"])

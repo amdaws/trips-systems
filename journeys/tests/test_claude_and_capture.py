@@ -387,6 +387,20 @@ class WebLookupTests(PlannerCase):
         self.assertIn("opening hours", filled)
         self.assertIn("Claude looked up", item.details_note)
 
+    def test_the_local_name_is_searched_first_and_one_phone_is_kept(self):
+        reply = dict(ON_THE_WEB, phone="+86-773-2210889|+86-773-2695075")
+        patch, _client = claude(answer(reply))
+        with patch, self.turned_away(), mock.patch("journeys.link_details.geocode.search", return_value=[]) as search:
+            data = link_details.read_activity(self.trip, REED_FLUTE, day=self.day)
+        # 芦笛岩 alone, before the English name with the night's city (which sent a cave in Xingwen to Chengdu).
+        self.assertEqual(search.call_args_list[0].args[0], "芦笛岩")
+        self.assertEqual(data["fields"]["phone"], "+86-773-2210889")   # one number, for the Call link
+
+    def test_one_phone(self):
+        for given, kept in (("+86 773 2210889|+86 773 2695075", "+86 773 2210889"), ("0773-2210889/2695075", "0773-2210889"),
+                            ("1300 000 000 or 02 9000 0000", "1300 000 000"), ("+61 3 9000 0000", "+61 3 9000 0000"), ("", "")):
+            self.assertEqual(claude_read.one_phone(given), kept)
+
     def test_the_form_says_so(self):
         page = self.client.get(reverse("manage:item_create", args=[self.trip.pk])).content.decode()
         self.assertIn("data-claude", page)

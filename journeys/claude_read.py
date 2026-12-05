@@ -36,8 +36,8 @@ WEB_SEARCH = {"type": "web_search_20250305", "name": "web_search", "max_uses": 3
 WEB_ASK = {
     "activity": "Find this sight, tour or ticket's details on the web: {what}. Fill in the form only from what the pages you find "
                 "say: its name, its name and street address in the local script, its street address, phone, email, opening hours, "
-                "and the adult ticket price with its currency. The description says only what the place is. Leave anything you "
-                "can't find empty.",
+                "and the adult ticket price with its currency (the local one, where the pages give it). The description says only "
+                "what the place is. Leave anything you can't find empty.",
     "stay": "Find this hotel or other stay's details on the web: {what}. Fill in the form only from what the pages you find say: "
             "its name, its name and street address in the local script, its street address, phone, email, and its check-in and "
             "check-out times. Leave the price empty: it depends on the dates. Leave anything you can't find empty.",
@@ -62,7 +62,7 @@ PLACE = {
     "name_local": (S, "The name in the local script (Chinese characters for a place in China), exactly as the text writes it; '' if the text doesn't give it. Never translate it or make one up"),
     "address_local": (S, "The street address in the local script (Chinese characters for a place in China), exactly as the text writes it; '' if the text doesn't give it. Never translate it"),
     "city": (S, "The city it's in"),
-    "phone": (S, "A phone number for it"),
+    "phone": (S, "One phone number for it: the main one, if there are several"),
     "email": (S, "An email address for it"),
 }
 SCHEMAS = {
@@ -303,9 +303,19 @@ def clean(kind, answer):
     return fields
 
 
+PHONES = re.compile(r"\s*(?:[|;,/]|\bor\b)\s*")
+
+
+def one_phone(text):
+    """The first of several phone numbers given together ("+86 773 2210889|+86 773 2695075"), so a Call link dials it."""
+    return PHONES.split(str(text or "").strip(), maxsplit=1)[0].strip()
+
+
 def for_page(kind, fields):
-    """Claude's page fields under the names the planner's readers use (price -> amount)."""
+    """Claude's page fields under the names the planner's readers use (price -> amount; one phone number)."""
     found = {key: value for key, value in fields.items() if key not in ("price", "price_per_person")}
+    if found.get("phone"):
+        found["phone"] = one_phone(found["phone"])
     if fields.get("price"):
         found["amount"] = fields["price"]
     if kind == "activity" and fields.get("price") and fields.get("price_per_person") is False:
@@ -316,6 +326,8 @@ def for_page(kind, fields):
 def for_confirmation(fields):
     """Claude's confirmation fields as booking_import.parse's found dict (dates as dates)."""
     found = {key: value for key, value in fields.items() if key not in ("amount_paid",)}
+    if found.get("phone"):
+        found["phone"] = one_phone(found["phone"])
     for key in ("check_in_date", "check_out_date", "activity_date"):
         if key in found:
             found[key] = date.fromisoformat(found[key])

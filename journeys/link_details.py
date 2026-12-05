@@ -301,6 +301,9 @@ def read_activity(trip, url="", text="", day=None, title="", capture=None):
             queries = [found["name"]]
         if near:
             queries = [q if near.lower() in q.lower() else f"{q}, {near}" for q in queries]
+        if found.get("name_local") and not page_address:
+            # The name in the local script (芦笛岩) finds the place best, and alone: the night's stay can be a long way off.
+            queries.insert(0, found["name_local"])
         if found.get("address") and not page_address:   # the address Claude found on the web: after the name
             queries.append(found["address"])
         results = []

@@ -71,7 +71,9 @@ matched to any trip they plan.
 | `TRIP_EMAIL_DOMAIN`, `INBOUND_EMAIL_TOKEN` | each trip's own address for booking emails (below); the Hub's `./hub.sh mail DOMAIN` writes both |
 
 The container (`deploy/hub/Dockerfile`) keeps uploads and route data in `/var/lib/trips` (a volume) and runs `start.sh`
-(migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs every 2 minutes).
+(migrate, collectstatic, gunicorn) or `jobs.sh` (run_jobs in two loops: the live flights every 2 minutes, the rest with up
+to 1500 seconds a run, as its long jobs need; until 5 Dec 2026 a single 100-second run every 2 minutes never left room for
+tracing routes, metro stations or networks).
 
 ## Booking emails: an address for each trip
 

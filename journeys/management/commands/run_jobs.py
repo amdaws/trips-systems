@@ -19,10 +19,16 @@ class Command(BaseCommand):
     help = "Background work: trace waiting routes, find hotels' metro stations, refresh exchange rates and weather. Run by trips-jobs.timer."
 
     def add_arguments(self, parser):
+        # The long jobs below wait for room in this budget before they start (a route up to 400 seconds, a city's walking
+        # network 900): with less than about 1000 seconds they never run. In the Hub (deploy/hub/jobs.sh) the live
+        # flights run every 2 minutes on their own (--part live), the rest with the full budget (--part rest).
         parser.add_argument("--max-seconds", type=int, default=1500)
+        parser.add_argument("--part", choices=["all", "live", "rest"], default="all",
+                            help="live: only the positions of flights in the air; rest: everything else; all: both (the default).")
 
     def handle(self, *args, **options):
-        lock_path = Path(settings.DATA_DIR) / "jobs.lock"
+        part = options["part"]
+        lock_path = Path(settings.DATA_DIR) / ("jobs-live.lock" if part == "live" else "jobs.lock")
         with open(lock_path, "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -30,7 +36,10 @@ class Command(BaseCommand):
                 self.stdout.write("Another run is still going; skipping.")
                 return
             deadline = time.monotonic() + options["max_seconds"]
-            self.record_live_flights()
+            if part != "rest":
+                self.record_live_flights()
+            if part == "live":
+                return
             self.expire_flight_tracks()
             self.trace_flights()
             self.trace_routes(deadline)

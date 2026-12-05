@@ -1,4 +1,4 @@
-"""Local names and addresses (with taxi cards), the trip check (trip_check.py) and stop guides
+"""Local names and addresses (with taxi cards) and stop guides
 (guides.py). Claude is never called: its client is replaced by a stand-in."""
 
 from datetime import date, time
@@ -7,8 +7,8 @@ from unittest import mock
 from django.test import override_settings
 from django.urls import reverse
 
-from journeys import booking_import, claude_read, guides, link_details, trip_check
-from journeys.models import Item, Leg, PlaceGuide, Stay, Trip, TripCheck
+from journeys import booking_import, claude_read, guides, link_details
+from journeys.models import Item, Leg, PlaceGuide, Stay, Trip
 
 from .test_claude_and_capture import KEY, answer, claude
 from .test_plans_costs import PlannerCase
@@ -74,103 +74,6 @@ class LocalNameTests(PlannerCase):
         stay = Stay(trip=self.trip, label="香港秘密酒店", name_local="秘密酒店", city=self.places["hongkong"],
                     check_in_date=date(2027, 1, 2), check_out_date=date(2027, 1, 3))
         self.assertTrue(stay.label_names_hotel())
-
-
-class TripCheckRuleTests(PlannerCase):
-    today = date(2026, 11, 15)
-
-    def texts(self):
-        return [f["text"] for f in trip_check.rules(self.trip, today=self.today)]
-
-    def test_a_night_with_nowhere_to_stay(self):
-        self.assertIn("Nowhere to stay on the night of Sat 2 Jan.", self.texts())
-        self.planned_stay()
-        self.assertFalse([t for t in self.texts() if t.startswith("Nowhere")])
-
-    def test_two_stays_on_one_night(self):
-        Stay.objects.create(trip=self.trip, label="Hong Kong 2", city=self.places["hongkong"],
-                            check_in_date=date(2027, 1, 1), check_out_date=date(2027, 1, 2))
-        self.assertIn("Two stays on the night of Fri 1 Jan: Hong Kong 1 and Hong Kong 2.", self.texts())
-
-    def test_train_tickets_on_sale(self):
-        self.assertTrue([t for t in self.texts() if "have been on sale since Thu 5 Nov" in t])
-        Leg.objects.filter(number="G388").update(status="booked")
-        self.assertFalse([t for t in self.texts() if "on sale" in t])
-
-    def test_tight_and_impossible_connections(self):
-        Leg.objects.create(trip=self.trip, mode=Leg.Mode.TRAIN, origin=self.places["xkl"], destination=self.places["szn"],
-                           depart_date=date(2027, 1, 1), depart_time=time(7, 50), arrive_time=time(8, 20), status="booked")
-        self.assertTrue([t for t in self.texts() if t.startswith("Only 30 min from arriving at Hong Kong International Airport")])
-        Leg.objects.filter(depart_time=time(7, 50)).update(depart_time=time(7, 0))
-        self.assertTrue([t for t in self.texts() if "leaves at 07:00, before the flight from Brisbane to Hong Kong" in t])
-
-    def test_a_gap_between_cities(self):
-        far = Leg.objects.create(trip=self.trip, mode=Leg.Mode.FLIGHT, origin=self.places["bne"], destination=self.places["hkg"],
-                                 depart_date=date(2027, 1, 3), depart_time=time(9, 0), status="planned")
-        gap = "Nothing gets you from Shenzhen North to Brisbane International Airport"
-        self.assertTrue([t for t in self.texts() if t.startswith("Nothing gets you from Shenzhen")])
-        Leg.objects.create(trip=self.trip, mode=Leg.Mode.FLIGHT, origin=self.places["hkg"], destination=self.places["bne"],
-                           depart_date=date(2027, 1, 3), status="planned")  # no time: comes first that day, and gets you there
-        self.assertFalse([t for t in self.texts() if t.startswith("Nothing gets you")], gap)
-        far.delete()
-
-    def test_an_activity_during_a_journey(self):
-        Item.objects.create(day=self.day, title="Breakfast", start_time=time(7, 30))
-        self.assertTrue([t for t in self.texts() if t.startswith("Breakfast at 07:30 is during the train")])
-
-    def test_the_page(self):
-        page = self.page("check")
-        self.assertIn("Nowhere to stay on the night of Sat 2 Jan.", page)
-        self.assertRegex(page, r'aria-current="page"><i class="n-i n-i--pulse" aria-hidden="true"></i>Check</a>')
-
-
-@KEY
-class TripCheckReviewTests(PlannerCase):
-    REVIEW = {"findings": [{"date": "2027-01-02", "level": "problem", "text": "The park is usually closed on Saturdays."},
-                           {"date": "", "level": "nonsense", "text": "Pack for rain."}]}
-
-    def test_claude_reviews_the_plan_without_private_details(self):
-        patch, client = claude(answer(self.REVIEW))
-        with patch:
-            response = self.client.post(reverse("manage:check", args=[self.trip.pk]), follow=True)
-        page = response.content.decode()
-        self.assertIn("Claude has reviewed the plan.", page)
-        self.assertIn("The park is usually closed on Saturdays.", page)
-        check = TripCheck.objects.get(trip=self.trip)
-        self.assertEqual([f["level"] for f in check.findings], ["problem", "note"])  # by day; an unknown level is a note
-        sent = client.beta.messages.create.call_args.kwargs
-        text = sent["messages"][0]["content"]
-        self.assertIn("Day 2, Saturday 02 January 2027. Night: no stay planned.", text)
-        self.assertIn("Activity: Harbour walk, 19:00, planned.", text)
-        self.assertIn("Activity: Hidden plan, some time in the morning, no time set, planned.", text)
-        for secret in ("SECRET", "CX156", "G388", "Jack", "Aaron"):
-            self.assertNotIn(secret, text)
-        self.assertEqual(sent["output_config"]["format"]["type"], "json_schema")
-        self.assertNotIn("thinking", sent)  # the test model is Opus, which can't turn thinking off
-
-    @override_settings(CLAUDE_MODEL="claude-haiku-5-5")
-    def test_haiku_reviews_without_thinking(self):
-        patch, client = claude(answer(self.REVIEW))
-        with patch:
-            trip_check.review(self.trip)
-        sent = client.beta.messages.create.call_args.kwargs
-        self.assertEqual(sent["thinking"], {"type": "disabled"})
-        self.assertNotIn("betas", sent)
-
-    def test_the_page_says_when_the_plan_has_changed(self):
-        patch, _client = claude(answer(self.REVIEW))
-        with patch:
-            trip_check.review(self.trip)
-        self.assertNotIn("the plan has changed since", self.page("check"))
-        Item.objects.create(day=self.day, title="Dim sum", start_time=time(12, 0))
-        self.assertIn("the plan has changed since", self.page("check"))
-
-    @override_settings(ANTHROPIC_API_KEY="")
-    def test_without_a_key(self):
-        with mock.patch("journeys.claude_read._client", side_effect=AssertionError("asked Claude")):
-            page = self.client.post(reverse("manage:check", args=[self.trip.pk]), follow=True).content.decode()
-        self.assertIn("Claude isn&#x27;t set up on this site", page)
-        self.assertFalse(TripCheck.objects.exists())
 
 
 @KEY

@@ -60,7 +60,7 @@ class StatusTests(PlannerCase):
         self.assertIn('<option value="planned" selected>', form)
         self.assertNotIn('value="idea"', form)
 
-    def test_ideas_become_planned_and_go_on_the_checklist(self):
+    def test_ideas_became_planned_and_went_on_the_checklist(self):   # migration 0025, as it ran
         stay = self.planned_stay()
         leg = Leg.objects.get(number="G388")
         Stay.objects.filter(pk=stay.pk).update(status="idea")
@@ -71,9 +71,6 @@ class StatusTests(PlannerCase):
         self.assertEqual((stay.status, leg.status), ("planned", "planned"))
         reviews = ChecklistItem.objects.filter(trip=self.trip, to_review=True)
         self.assertEqual({(r.stay_id, r.leg_id) for r in reviews}, {(stay.pk, None), (None, leg.pk)})
-        page = self.page("checklist")
-        self.assertIn("To review", page)
-        self.assertIn(reverse("manage:stay_edit", args=[self.trip.pk, stay.pk]), page)
 
 
 class CostTests(PlannerCase):

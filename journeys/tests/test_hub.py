@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from journeys.models import BookingImport, ChecklistItem, Trip
+from journeys.models import BookingImport, Day, Item, Trip
 
 from .factories import sample_trip
 from .test_public import SECRETS
@@ -75,19 +75,20 @@ class HubTests(TestCase):
     def test_people_plan_only_their_own_trips(self):
         mine = self.client.get(reverse("manage:dashboard"), headers=hub(1))
         self.assertContains(mine, "Test Trip"); self.assertNotContains(mine, "Ben&#x27;s trip"); self.assertNotContains(mine, "Ben's trip")
-        for name in ("trip", "trip_settings", "legs", "checklist"):
+        for name in ("trip", "trip_settings", "legs", "stays"):
             self.assertEqual(self.client.get(reverse("manage:" + name, args=[self.ben_trip.pk]), headers=hub(1)).status_code, 404, name)
             self.assertEqual(self.client.get(reverse("manage:" + name, args=[self.ann_trip.pk]), headers=hub(1)).status_code, 200, name)
 
     def test_admins_do_not_see_other_peoples_trips_either(self):
         self.assertEqual(self.client.get(reverse("manage:trip", args=[self.ben_trip.pk]), headers=hub(1, role="admin")).status_code, 404)
 
-    def test_a_checklist_item_cannot_be_changed_through_another_trip(self):
-        item = ChecklistItem.objects.create(trip=self.ben_trip, text="Ben's passport")
-        url = reverse("manage:checklist_toggle", args=[self.ben_trip.pk, item.pk])
+    def test_an_activity_cannot_be_changed_through_another_trip(self):
+        day = Day.objects.create(trip=self.ben_trip, date=date(2027, 3, 1))
+        item = Item.objects.create(day=day, title="Ben's passport")
+        url = reverse("manage:item_toggle", args=[self.ben_trip.pk, item.pk])
         self.assertEqual(self.client.post(url, headers=hub(1)).status_code, 404)
-        item.refresh_from_db(); self.assertFalse(item.done)
-        self.client.post(url, headers=hub(2)); item.refresh_from_db(); self.assertTrue(item.done, "Ben can")
+        item.refresh_from_db(); self.assertTrue(item.visible)
+        self.client.post(url, headers=hub(2)); item.refresh_from_db(); self.assertFalse(item.visible, "Ben can")
 
     def test_a_new_trip_belongs_to_whoever_made_it(self):
         response = self.client.post(reverse("manage:trip_create"), headers=hub(2), data={

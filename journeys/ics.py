@@ -1,8 +1,7 @@
 """Calendar (.ics) export for Apple, Google and Outlook calendars.
 
 Public: days, legs (without flight/train numbers) and public timed items.
-Private (secret subscription link): adds numbers, booking references, stays
-and checklist reminders with an alert at 9am on the due date.
+Private (secret subscription link): adds numbers, booking references and stays.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -40,7 +39,7 @@ def _utc(value):
     return value.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _event(uid, summary, start, end=None, all_day=False, description="", location="", alarm=None):
+def _event(uid, summary, start, end=None, all_day=False, description="", location=""):
     lines = ["BEGIN:VEVENT", f"UID:{uid}@{DOMAIN}", f"DTSTAMP:{_utc(timezone.now())}"]
     if all_day:
         lines += [f"DTSTART;VALUE=DATE:{start:%Y%m%d}", f"DTEND;VALUE=DATE:{(end or start + timedelta(days=1)):%Y%m%d}"]
@@ -51,8 +50,6 @@ def _event(uid, summary, start, end=None, all_day=False, description="", locatio
         lines.append(f"DESCRIPTION:{_escape(description)}")
     if location:
         lines.append(f"LOCATION:{_escape(location)}")
-    if alarm:
-        lines += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_escape(alarm)}", "TRIGGER:PT9H", "END:VALARM"]
     lines.append("END:VEVENT")
     return lines
 
@@ -125,9 +122,6 @@ def build(trip, private=False, full=False):
             ]))
             lines += _event(f"stay-{stay.pk}", f"Stay: {stay.name or stay.label}", stay.check_in_date, stay.check_out_date,
                             all_day=True, description=details, location=stay.address or (stay.city.name if stay.city else ""))
-        for reminder in trip.checklist.filter(done=False, due_date__isnull=False):
-            lines += _event(f"todo-{reminder.pk}", f"To do: {reminder.text}", reminder.due_date, all_day=True,
-                            description=reminder.notes, alarm=reminder.text)
 
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(line) for line in lines) + "\r\n"

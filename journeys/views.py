@@ -41,7 +41,6 @@ def _urls(trip, token):
         "map": reverse(prefix + "map", args=args),
         "live": reverse(prefix + "live", args=args),
         "calendar": None if trip.hide_dates else reverse(prefix + "calendar", args=args),
-        "dates": reverse(prefix + "dates", args=args),   # the Calendar page (None in _page if its dates are hidden from this viewer)
     }
 
 
@@ -67,8 +66,6 @@ def _with_guides(request, trip, token, stops):
 
 def _page(request, trip, token, full, template, tab, stops=None, **extra):
     urls = _urls(trip, token)
-    if trip.hide_dates and not full:
-        urls["dates"] = None   # a calendar would give the dates away
     context = {
         "trip": trip, "tab": tab, "full": full, "urls": urls, "unlisted": bool(token),
         "changes": changes.for_page(trip, full, urls, tab) if tab in changes.PAGES else None,   # (none on the Calendar)
@@ -96,25 +93,6 @@ def trip_detail(request, slug=None, token=None):
                           .filter(path_source__in=[Leg.PathSource.FLOWN, Leg.PathSource.ARCHIVE, Leg.PathSource.LIVE])
                           .values_list("path_source", flat=True)),
     )
-
-
-def trip_dates(request, slug=None, token=None):
-    """The trip's Calendar page (Aaron, 5 Dec 2026): each month of the trip, a dot on each date for each kind of plan
-    on the itinerary that day; pressing a date shows its plans in a panel (New look) or goes to them in the list
-    under the months (Original), with what this viewer may see (presenters.visitor_days). Not for a trip that hides
-    its dates from this viewer."""
-    trip = _resolve(slug, token)
-    full = _full(request, token, trip)
-    if trip.hide_dates and not full:
-        raise Http404
-    open_day = request.GET.get("day", "")
-    days = presenters.visitor_days(trip, full)
-    for index, day in enumerate(days):   # the day before and after, in its panel
-        day["previous"] = days[index - 1]["number"] if index else None
-        day["following"] = days[index + 1]["number"] if index + 1 < len(days) else None
-    return _page(request, trip, token, full, "journeys/calendar.html", "calendar", days=days,
-                 months=presenters.calendar_months(days, timezone.localdate()), kinds=presenters.CALENDAR_KINDS,
-                 open_day=int(open_day) if open_day.isdigit() else None)
 
 
 def trip_stays(request, slug=None, token=None):

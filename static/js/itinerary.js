@@ -5,8 +5,7 @@
  * Add (transport, an activity or a stay) and each plan's Edit open their forms in the panel itself (?panel=1, the New
  * look's frame without its bars); when a form is done, js/panel-done.js says so and the page comes back with that day
  * open (?day=N), showing the change. The day before and after are a press away; Escape or the cross closes the panel.
- * The Calendar pages use the same panel (a date's button opens it): the planner's with its forms, the public one read
- * only, with no forms. Moving plans within a day is js/day-moves.js, which redraws a day's row and panel (so presses are listened for here
+ * Moving plans within a day is js/day-moves.js, which redraws a day's row and panel (so presses are listened for here
  * on the page, not on each button) and asks window.plannerDays which day is open.
  */
 (function () {
@@ -148,7 +147,7 @@
     openers().forEach(function (button) {
       var on = button.getAttribute("data-open-day") === current;
       button.setAttribute("aria-expanded", on ? "true" : "false");
-      var row = button.closest(".n-itin__day, .cal__cell");   // its row in the itinerary, or its date on the Calendar
+      var row = button.closest(".n-itin__day");
       if (row) row.classList.toggle("is-open", on);
     });
   }

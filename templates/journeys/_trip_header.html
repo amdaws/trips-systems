@@ -10,7 +10,6 @@
   </div>
   <ul class="n-sections" role="list">
     <li><a href="{{ urls.trip }}"{% if tab == "itinerary" %} aria-current="page"{% endif %}><i class="n-i n-i--route" aria-hidden="true"></i>Itinerary</a></li>
-    {% if urls.dates %}<li><a href="{{ urls.dates }}"{% if tab == "calendar" %} aria-current="page"{% endif %}><i class="n-i n-i--cal" aria-hidden="true"></i>Calendar</a></li>{% endif %}
     {% if stay_count %}<li><a href="{{ urls.stays }}"{% if tab == "stays" %} aria-current="page"{% endif %}><i class="n-i n-i--bed" aria-hidden="true"></i>Stays <span class="n-mono n-dim">{{ stay_count }}</span></a></li>{% endif %}
     {% if activity_count %}<li><a href="{{ urls.activities }}"{% if tab == "activities" %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities <span class="n-mono n-dim">{{ activity_count }}</span></a></li>{% endif %}
   </ul>

@@ -10,7 +10,7 @@ from django.forms import inlineformset_factory
 
 from core import hub
 
-from .models import CURRENCIES, MAX_CO_ORGANISERS, BudgetItem, ChecklistItem, Day, Document, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip, clean_email_name, email_name_for, person_name
+from .models import CURRENCIES, MAX_CO_ORGANISERS, BudgetItem, Day, Item, Leg, Place, PlaceGuide, Stay, Traveller, Trip, clean_email_name, email_name_for, person_name
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 # Times are typed and shown in 24-hour form (07:20, 21:42), whatever the browser's own clock style:
@@ -377,22 +377,6 @@ class BudgetItemForm(forms.ModelForm):
         self.fields["actual"].label = "Cost"
 
 
-class ChecklistItemForm(forms.ModelForm):
-    class Meta:
-        model = ChecklistItem
-        fields = ["text", "due_date", "leg", "days_before", "notes"]
-        widgets = {"due_date": DATE, "notes": forms.Textarea(attrs={"rows": 2})}
-        help_texts = {"due_date": "Or pick a leg and 'days before' to work the date out automatically."}
-
-    def __init__(self, *args, trip, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["leg"].queryset = trip.legs.select_related("origin", "destination")
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("days_before") is not None and not cleaned.get("leg"):
-            self.add_error("leg", "Choose the leg the reminder counts back from.")
-        return cleaned
 
 
 class BookingImportForm(forms.Form):
@@ -451,23 +435,3 @@ class PlaceGuideForm(forms.ModelForm):
             "wonders": forms.Textarea(attrs={"rows": 5}),
         }
 
-
-class DocumentForm(forms.ModelForm):
-    class Meta:
-        model = Document
-        fields = ["title", "file", "leg", "stay"]
-
-    def __init__(self, *args, trip, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["leg"].queryset = trip.legs.select_related("origin", "destination")
-        self.fields["stay"].queryset = trip.stays.all()
-        self.fields["file"].help_text = f"PDF, image, text or Office file, up to {MAX_UPLOAD_MB} MB."
-
-    def clean_file(self):
-        upload = self.cleaned_data["file"]
-        name = upload.name.lower()
-        if not any(name.endswith(ext) for ext in ALLOWED_UPLOADS):
-            raise ValidationError("That file type isn't allowed.")
-        if upload.size > MAX_UPLOAD_MB * 1024 * 1024:
-            raise ValidationError(f"Files can be at most {MAX_UPLOAD_MB} MB.")
-        return upload

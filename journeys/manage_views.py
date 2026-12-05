@@ -29,14 +29,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core import hub
 
-from . import activity_import, booking_costs, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, trip_check, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
+from . import activity_import, booking_costs, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
     BookingImportForm,
     ConfirmationForm,
     BudgetItemForm,
-    ChecklistItemForm,
     DayForm,
-    DocumentForm,
     ItemForm,
     LegForm,
     PlaceGuideForm,
@@ -45,7 +43,7 @@ from .forms import (
     TravellerFormSet,
     TripForm,
 )
-from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, ChecklistItem, CoOrganiser, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise, person_name
+from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, CoOrganiser, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise, person_name
 from .search import MODE_KINDS, find_places, match_airport, match_station, parse_leg, place_json
 
 def _may_plan(user):
@@ -463,22 +461,6 @@ def day_title(request, pk, day_date):
     day.custom_title = " ".join(body.get("title", "").split())[:120]
     day.save(update_fields=["custom_title"])
     return JsonResponse({"title": day.custom_title, **_day_drawn(request, trip, day.date)})
-
-
-@staff_required
-def calendar(request, pk):
-    """The trip's Calendar (Aaron, 5 Dec 2026): each month of the trip as a grid, a dot on each date for each kind of
-    plan visible on the itinerary that day (presenters.calendar_months). In the New look a date opens its day panel
-    right there, as on the itinerary (manage/_day_panel.html: Edit, Add, moving plans); in the Original, a list of the
-    dates with plans follows the months."""
-    trip = _trip(request, pk)
-    open_day = request.GET.get("day", "")
-    days = _itinerary(trip)
-    return render(request, "manage/calendar.html", _context(
-        trip, "calendar", itinerary=days, months=presenters.calendar_months(days, timezone.localdate()),
-        kinds=presenters.CALENDAR_KINDS, open_day=int(open_day) if open_day.isdigit() else None,
-        panel_url=reverse("manage:calendar", args=[trip.pk]),
-    ))
 
 
 @staff_required
@@ -1018,88 +1000,7 @@ def refresh_rates(request, pk):
     return redirect("manage:budget", pk)
 
 
-# ---------- checklist ----------
-
-
-@staff_required
-def checklist(request, pk):
-    trip = _trip(request, pk)
-    form = ChecklistItemForm(request.POST or None, trip=trip)
-    if request.method == "POST" and form.is_valid():
-        item = form.save(commit=False)
-        item.trip = trip
-        item.save()
-        messages.success(request, f"Added '{item}'.")
-        return redirect("manage:checklist", trip.pk)
-    items = trip.checklist.select_related("leg__origin", "leg__destination", "stay", "item")
-    return render(request, "manage/checklist.html", _context(trip, "checklist", items=items, form=form, today=timezone.localdate()))
-
-
-@staff_required
-def checklist_edit(request, pk, item_pk):
-    trip = _trip(request, pk)
-    item = get_object_or_404(ChecklistItem, pk=item_pk, trip=trip)
-    form = ChecklistItemForm(request.POST or None, instance=item, trip=trip)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Saved.")
-        return redirect("manage:checklist", trip.pk)
-    return _form_page(request, trip, "checklist", form, "Edit to-do", reverse("manage:checklist", args=[trip.pk]),
-                      reverse("manage:checklist_delete", args=[trip.pk, item.pk]))
-
-
-@staff_required
-@require_POST
-def checklist_toggle(request, pk, item_pk):
-    item = get_object_or_404(ChecklistItem, pk=item_pk, trip=_trip(request, pk))
-    item.done = not item.done
-    item.done_at = timezone.now() if item.done else None
-    item.save(update_fields=["done", "done_at"])
-    return redirect(_next_url(request, reverse("manage:checklist", args=[pk])))
-
-
-@staff_required
-def checklist_delete(request, pk, item_pk):
-    trip = _trip(request, pk)
-    item = get_object_or_404(ChecklistItem, pk=item_pk, trip=trip)
-    back = reverse("manage:checklist", args=[trip.pk])
-    if request.method == "POST":
-        item.delete()
-        messages.success(request, "To-do deleted.")
-        return redirect(back)
-    return render(request, "manage/confirm_delete.html", _context(trip, "checklist", thing=f"'{item}'", back=back))
-
-
-@staff_required
-@require_POST
-def checklist_ticket_reminders(request, pk):
-    trip = _trip(request, pk)
-    created = 0
-    for leg in trip.legs.filter(mode=Leg.Mode.TRAIN).exclude(reminders__days_before__isnull=False).select_related("origin", "destination"):
-        ChecklistItem.objects.create(
-            trip=trip, leg=leg, days_before=trip.train_ticket_window,
-            text=f"Train tickets open: {leg.number} {leg.origin.name} → {leg.destination.name}".replace("  ", " "),
-        )
-        created += 1
-    messages.success(request, f"Added {created} ticket reminder(s)." if created else "Every train already has a reminder.")
-    return redirect("manage:checklist", trip.pk)
-
-
-# ---------- documents ----------
-
-
-@staff_required
-def documents(request, pk):
-    trip = _trip(request, pk)
-    form = DocumentForm(request.POST or None, request.FILES or None, trip=trip)
-    if request.method == "POST" and form.is_valid():
-        doc = form.save(commit=False)
-        doc.trip = trip
-        doc.save()
-        messages.success(request, f"Uploaded '{doc}'.")
-        return redirect("manage:documents", trip.pk)
-    docs = trip.documents.select_related("leg__origin", "leg__destination", "stay")
-    return render(request, "manage/documents.html", _context(trip, "documents", documents=docs, form=form))
+# ---------- documents (a booking's confirmation, from "View confirmation") ----------
 
 
 @staff_required
@@ -1114,19 +1015,6 @@ def document_download(request, pk, doc_pk):
     response = FileResponse(handle, content_type=content_type, as_attachment=not inline, filename=doc.file.name.rsplit("/", 1)[-1])
     response["Cache-Control"] = "private, no-store"
     return response
-
-
-@staff_required
-def document_delete(request, pk, doc_pk):
-    trip = _trip(request, pk)
-    doc = get_object_or_404(Document, pk=doc_pk, trip=trip)
-    back = reverse("manage:documents", args=[trip.pk])
-    if request.method == "POST":
-        doc.file.delete(save=False)
-        doc.delete()
-        messages.success(request, "Document deleted.")
-        return redirect(back)
-    return render(request, "manage/confirm_delete.html", _context(trip, "documents", thing=f"'{doc}'", back=back))
 
 
 # ---------- booking confirmations ----------
@@ -1634,28 +1522,6 @@ def taxi_cards(request, pk):
         }
         (cards if plan.name_local or plan.address_local else without).append(entry)
     return render(request, "manage/taxi_cards.html", _context(trip, "stays", cards=cards, without=without))
-
-
-@staff_required
-def trip_check_page(request, pk):
-    """The trip check: the rules' findings (always fresh) and Claude's last review, run again on request."""
-    trip = _trip(request, pk)
-    if request.method == "POST":
-        if not claude_read.enabled():
-            messages.error(request, "Claude isn't set up on this site, so only the checks below ran.")
-        elif trip_check.review(trip):
-            messages.success(request, "Claude has reviewed the plan.")
-        else:
-            messages.error(request, "Claude didn't answer in time. Try again in a minute.")
-        return redirect("manage:check", trip.pk)
-    review = getattr(trip, "claude_check", None)
-    context = _context(
-        trip, "check", findings=trip_check.with_dates(trip_check.rules(trip)), review=review,
-        review_findings=trip_check.with_dates(list(review.findings)) if review else [],
-        review_stale=bool(review) and review.plan_key != trip_check.plan_key(trip_check.plan_text(trip)),
-        claude=claude_read.enabled(),
-    )
-    return render(request, "manage/check.html", context)
 
 
 def _stop_places(trip):

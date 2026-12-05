@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core import hub as hub_module
-from journeys.models import ChecklistItem, CoOrganiser, Trip
+from journeys.models import CoOrganiser, Item, Trip
 
 from .factories import sample_trip
 from .test_hub import KEY, hub
@@ -61,12 +61,12 @@ class PlanningTogetherTests(TestCase):
         trip = self.new_trip(1, [2])
         self.assertEqual(trip.owner, self.ann, "Ann started it")
         self.assertEqual([c.user for c in trip.co_organisers.all()], [self.ben])
-        for name in ("trip", "trip_settings", "legs", "stays", "budget", "checklist", "documents"):
+        for name in ("trip", "trip_settings", "legs", "stays", "budget"):
             self.assertEqual(self.client.get(reverse("manage:" + name, args=[trip.pk]), headers=who(2)).status_code, 200, name)
             self.assertEqual(self.client.get(reverse("manage:" + name, args=[trip.pk]), headers=who(3)).status_code, 404, name)
-        item = ChecklistItem.objects.create(trip=trip, text="Passports")
-        self.client.post(reverse("manage:checklist_toggle", args=[trip.pk, item.pk]), headers=who(2))
-        item.refresh_from_db(); self.assertTrue(item.done, "Ben changes the trip as Ann does")
+        item = Item.objects.create(day=trip.days.first(), title="Passports")
+        self.client.post(reverse("manage:item_toggle", args=[trip.pk, item.pk]), headers=who(2))
+        item.refresh_from_db(); self.assertFalse(item.visible, "Ben changes the trip as Ann does")
         self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(2)), "with Ann")
         self.assertContains(self.client.get(reverse("manage:dashboard"), headers=who(1)), "with Ben")
         self.assertNotContains(self.client.get(reverse("manage:dashboard"), headers=who(3)), "Japan 2027")

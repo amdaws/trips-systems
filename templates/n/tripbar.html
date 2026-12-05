@@ -13,15 +13,11 @@
   <ul class="n-sections" role="list">
     {% with t=tab %}
     <li><a href="{% url 'manage:trip' trip.pk %}"{% if t == 'overview' %} aria-current="page"{% endif %}><i class="n-i n-i--route" aria-hidden="true"></i>Itinerary</a></li>
-    <li><a href="{% url 'manage:calendar' trip.pk %}"{% if t == 'calendar' %} aria-current="page"{% endif %}><i class="n-i n-i--cal" aria-hidden="true"></i>Calendar</a></li>
     <li><a href="{% url 'manage:activities' trip.pk %}"{% if t == 'activities' %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities</a></li>
     <li><a href="{% url 'manage:legs' trip.pk %}"{% if t == 'transport' %} aria-current="page"{% endif %}><i class="n-i n-i--plane" aria-hidden="true"></i>Transport</a></li>
     <li><a href="{% url 'manage:stays' trip.pk %}"{% if t == 'stays' %} aria-current="page"{% endif %}><i class="n-i n-i--bed" aria-hidden="true"></i>Stays</a></li>
     <li><a href="{% url 'manage:guides' trip.pk %}"{% if t == 'guides' %} aria-current="page"{% endif %}><i class="n-i n-i--book" aria-hidden="true"></i>Guides</a></li>
     <li><a href="{% url 'manage:budget' trip.pk %}"{% if t == 'budget' %} aria-current="page"{% endif %}><i class="n-i n-i--wallet" aria-hidden="true"></i>Budget</a></li>
-    <li><a href="{% url 'manage:checklist' trip.pk %}"{% if t == 'checklist' %} aria-current="page"{% endif %}><i class="n-i n-i--list" aria-hidden="true"></i>Checklist</a></li>
-    <li><a href="{% url 'manage:check' trip.pk %}"{% if t == 'check' %} aria-current="page"{% endif %}><i class="n-i n-i--pulse" aria-hidden="true"></i>Check</a></li>
-    <li><a href="{% url 'manage:documents' trip.pk %}"{% if t == 'documents' %} aria-current="page"{% endif %}><i class="n-i n-i--doc" aria-hidden="true"></i>Documents</a></li>
     <li><a href="{% url 'manage:trip_settings' trip.pk %}"{% if t == 'settings' %} aria-current="page"{% endif %}><i class="n-i n-i--gear" aria-hidden="true"></i>Settings</a></li>
     {% endwith %}
   </ul>

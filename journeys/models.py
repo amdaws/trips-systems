@@ -908,6 +908,8 @@ class BudgetItem(models.Model):
 
 
 class ChecklistItem(models.Model):
+    """A trip's to-do. The Checklist page was removed on 5 Dec 2026; the items are kept, in admin."""
+
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="checklist")
     text = models.CharField(max_length=200)
     notes = models.TextField(blank=True)
@@ -941,6 +943,9 @@ def document_path(instance, filename):
 
 
 class Document(models.Model):
+    """A file kept with a trip, e.g. a booking's confirmation ('View confirmation'). The Documents page was
+    removed on 5 Dec 2026; the files are kept, in admin."""
+
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="documents")
     title = models.CharField(max_length=200)
     file = models.FileField(upload_to=document_path)
@@ -1042,8 +1047,8 @@ class ClaudeRead(models.Model):
 
 
 class TripCheck(models.Model):
-    """Claude's last review of a trip's plan (trip_check.py): what it found, and a fingerprint of the
-    plan it read, so the Check page can say when the plan has changed since."""
+    """Claude's last review of a trip's plan: what it found, and a fingerprint of the plan it read. The Check page
+    was removed on 5 Dec 2026; the reviews already made are kept, and can be read (or deleted) in admin."""
 
     trip = models.OneToOneField(Trip, on_delete=models.CASCADE, related_name="claude_check")
     checked_at = models.DateTimeField()

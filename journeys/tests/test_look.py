@@ -11,7 +11,7 @@ from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from journeys.models import ChecklistItem, Trip
+from journeys.models import Trip
 
 from .factories import sample_trip
 from .test_hub import KEY, hub
@@ -26,18 +26,17 @@ class LooksTests(TestCase):
         self.trip, _ = sample_trip()
         self.trip.owner = get_user_model().objects.create(username="hub-1", email="ann@example.test")
         self.trip.save()
-        ChecklistItem.objects.create(trip=self.trip, text="Book the train")
         t = self.trip.pk
         self.day = self.trip.days.order_by("date").first().date.isoformat()
         leg, stay, item = self.trip.legs.first(), self.trip.stays.first(), self.trip.days.order_by("date").first().items.first()
         self.planner_pages = [reverse("manage:dashboard"), reverse("manage:trip_create"), reverse("manage:imports"), reverse("manage:capture")] + [
-            reverse(f"manage:{name}", args=[t]) for name in ("trip", "calendar", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
-                                                              "budget", "budget_create", "checklist", "taxi_cards", "check", "guides", "documents")
+            reverse(f"manage:{name}", args=[t]) for name in ("trip", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
+                                                              "budget", "budget_create", "taxi_cards", "guides")
         ] + [reverse("manage:day", args=[t, self.day]), reverse("manage:leg_edit", args=[t, leg.pk]), reverse("manage:stay_edit", args=[t, stay.pk]),
              reverse("manage:item_edit", args=[t, item.pk])]
         self.public_pages = [reverse("core:home"), reverse("core:journey"), reverse("core:legals"), reverse("core:changelog"),
                              reverse("journeys:trip", args=[self.trip.slug]), reverse("journeys:stays", args=[self.trip.slug]),
-                             reverse("journeys:activities", args=[self.trip.slug]), reverse("journeys:dates", args=[self.trip.slug])]
+                             reverse("journeys:activities", args=[self.trip.slug])]
 
     def get(self, url, signed_in=True):
         return self.client.get(url, headers=hub(1) if signed_in else {})
@@ -66,7 +65,7 @@ class LooksTests(TestCase):
         self.assertIn('data-look="new"', self.get(reverse("manage:dashboard")).content.decode())
 
     def test_every_section_of_a_trip_is_along_the_top(self):
-        names = ["Itinerary", "Calendar", "Activities", "Transport", "Stays", "Guides", "Budget", "Checklist", "Check", "Documents", "Settings"]
+        names = ["Itinerary", "Activities", "Transport", "Stays", "Guides", "Budget", "Settings"]
         for url in [u for u in self.planner_pages if f"/trips/{self.trip.pk}/" in u]:
             with self.subTest(url):
                 page = self.get(url).content.decode()
@@ -91,7 +90,6 @@ class LooksTests(TestCase):
                                                 reverse("manage:taxi_cards", args=[t]), reverse("manage:stays_bulk", args=[t])],
             reverse("manage:budget", args=[t]): ["data-bulk-bar", 'name="paid_by"', 'value="paid_by"', reverse("manage:refresh_rates", args=[t]), reverse("manage:budget_create", args=[t]),
                                                  reverse("manage:budget_bulk", args=[t])],
-            reverse("manage:checklist", args=[t]): ["/toggle/", reverse("manage:checklist_ticket_reminders", args=[t]), 'name="text"', "Book the train", "csrfmiddlewaretoken"],
             reverse("manage:activities", args=[t]): ["data-bulk-group", 'value="move"', 'value="people"', 'name="items"', reverse("manage:activities_bulk", args=[t]),
                                                      reverse("manage:day", args=[t, self.day])],
             reverse("core:journey"): ["data-journey", 'id="journey-map"', "data-china-form", "data-tab-panel=\"city\""],   # its city form waits for the timetables

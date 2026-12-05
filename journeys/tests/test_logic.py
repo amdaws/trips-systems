@@ -111,7 +111,6 @@ class ImportTests(TestCase):
         self.assertEqual((stay.name, stay.booking_ref, stay.check_in_time), ("Test Inn", "123", time(15, 0)))
         item = trip.budget_items.get()
         self.assertEqual((item.description, str(item.actual), item.paid_by.initials, item.stay), ("Hotel: Hong Kong", "250.50", "JY", stay))
-        self.assertEqual(trip.checklist.get().leg, train)
         self.assertEqual(trip.days.get(date=date(2027, 1, 1)).overnight.name, "Hong Kong")
 
 

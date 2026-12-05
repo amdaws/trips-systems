@@ -10,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from journeys.models import BudgetItem, ChecklistItem, Document, ExchangeRate, Leg, Stay, Trip
+from journeys.models import BudgetItem, Document, ExchangeRate, Item, Leg, Stay, Trip
 
 from .factories import sample_trip
 
@@ -40,7 +40,7 @@ class PlannerTests(TestCase):
 
     def test_every_page_loads(self):
         pk = self.trip.pk
-        names = ["trip", "trip_settings", "legs", "stays", "budget", "checklist", "documents",
+        names = ["trip", "trip_settings", "legs", "stays", "budget",
                  "leg_create", "stay_create", "budget_create", "item_create"]
         self.assertEqual(self.client.get(reverse("manage:dashboard")).status_code, 200)
         for name in names:
@@ -105,30 +105,13 @@ class PlannerTests(TestCase):
         self.assertEqual(item.actual_aud, Decimal("100.00"))
         self.assertContains(self.client.get(reverse("manage:budget", args=[self.trip.pk])), "470.00 CNY")
 
-    def test_ticket_reminders(self):
-        self.client.post(reverse("manage:checklist_ticket_reminders", args=[self.trip.pk]))
-        reminder = ChecklistItem.objects.get(trip=self.trip)
-        self.assertEqual(reminder.due_date, date(2027, 1, 2) - timedelta(days=58))
-        self.client.post(reverse("manage:checklist_ticket_reminders", args=[self.trip.pk]))
-        self.assertEqual(ChecklistItem.objects.filter(trip=self.trip).count(), 1)  # not duplicated
-        self.client.post(reverse("manage:checklist_toggle", args=[self.trip.pk, reminder.pk]))
-        reminder.refresh_from_db()
-        self.assertTrue(reminder.done)
 
-    def test_document_upload_and_download(self):
+    def test_a_confirmation_document_downloads_for_its_planner_only(self):
         with override_settings(MEDIA_ROOT=self.tmp_media):
-            response = self.client.post(reverse("manage:documents", args=[self.trip.pk]), {
-                "title": "E-ticket", "file": SimpleUploadedFile("ticket.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
-            })
-            self.assertEqual(response.status_code, 302)
-            doc = Document.objects.get()
+            doc = Document.objects.create(trip=self.trip, title="E-ticket", file=SimpleUploadedFile("ticket.pdf", b"%PDF-1.4 test", content_type="application/pdf"))
             download = self.client.get(reverse("manage:document_download", args=[self.trip.pk, doc.pk]))
             self.assertEqual(download["Content-Type"], "application/pdf")
             self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4 test")
-            rejected = self.client.post(reverse("manage:documents", args=[self.trip.pk]), {
-                "title": "Script", "file": SimpleUploadedFile("evil.html", b"<script>", content_type="text/html"),
-            })
-            self.assertContains(rejected, "That file type isn&#x27;t allowed.")
             self.client.logout()
             self.assertEqual(self.client.get(reverse("manage:document_download", args=[self.trip.pk, doc.pk])).status_code, 302)
 
@@ -137,8 +120,7 @@ class PlannerTests(TestCase):
             first = Document.objects.create(trip=self.trip, title="A", file=SimpleUploadedFile("a.pdf", b"%PDF a"))
             second = Document.objects.create(trip=self.trip, title="B", file=SimpleUploadedFile("b.pdf", b"%PDF b"))
             paths = [first.file.path, second.file.path]
-            self.client.post(reverse("manage:document_delete", args=[self.trip.pk, first.pk]))
-            self.assertFalse(Document.objects.filter(pk=first.pk).exists())
+            first.delete()
             self.assertFalse(os.path.exists(paths[0]))
             self.assertTrue(os.path.exists(paths[1]))
             self.trip.delete()  # deleting a trip takes its documents' files too
@@ -168,10 +150,10 @@ class SafetyTests(TestCase):
         self.trip, self.places = sample_trip(visibility=Trip.Visibility.PRIVATE)
 
     def test_next_parameter_cannot_leave_the_site(self):
-        item = ChecklistItem.objects.create(trip=self.trip, text="Pack")
-        url = reverse("manage:checklist_toggle", args=[self.trip.pk, item.pk])
+        item = Item.objects.get(title="Harbour walk")
+        url = reverse("manage:item_toggle", args=[self.trip.pk, item.pk])
         response = self.client.post(url, {"next": "https://evil.example/"})
-        self.assertEqual(response["Location"], reverse("manage:checklist", args=[self.trip.pk]))
+        self.assertEqual(response["Location"], reverse("manage:activities", args=[self.trip.pk]))
         response = self.client.post(url, {"next": "/manage/"})
         self.assertEqual(response["Location"], "/manage/")
 

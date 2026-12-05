@@ -16,7 +16,7 @@ from django.db import transaction
 from openpyxl import load_workbook
 
 from . import geocode, routing
-from .models import Block, BudgetItem, ChecklistItem, Day, Item, Leg, Place, Stay, Traveller, Trip, normalise
+from .models import Block, BudgetItem, Day, Item, Leg, Place, Stay, Traveller, Trip, normalise
 
 BLOCKS = {"0000-0600": Block.NIGHT, "0600-1200": Block.MORNING, "1200-1800": Block.AFTERNOON, "1800-2400": Block.EVENING}
 
@@ -202,7 +202,6 @@ class _Importer:
         self.import_details(trip, days)
         self.import_stays(trip, days)
         self.import_budget(trip)
-        self.add_ticket_reminders(trip)
         return trip
 
     def import_notes(self, trip):
@@ -385,13 +384,3 @@ class _Importer:
             )
             count += 1
         self.log(f"  {count} budget items, travellers: {', '.join(travellers) or 'none'}")
-
-    def add_ticket_reminders(self, trip):
-        count = 0
-        for leg in trip.legs.filter(mode=Leg.Mode.TRAIN).select_related("origin", "destination"):
-            ChecklistItem.objects.create(
-                trip=trip, leg=leg, days_before=trip.train_ticket_window,
-                text=f"Train tickets open: {leg.number} {leg.origin.name} → {leg.destination.name}",
-            )
-            count += 1
-        self.log(f"  {count} ticket reminders ({trip.train_ticket_window} days before each train)")

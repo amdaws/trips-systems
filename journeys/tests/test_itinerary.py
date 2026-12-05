@@ -363,9 +363,6 @@ class DayTitleTests(TestCase):
         self.assertIn(f'data-title-url="{self.url}"', page)
         self.assertContains(self.client.get(reverse("manage:day", args=[self.trip.pk, "2027-01-01"])), 'name="custom_title"')
 
-    def test_visitors_see_it_on_the_calendar(self):
-        type(self.day1).objects.filter(pk=self.day1.pk).update(custom_title="Arrival day")
-        self.assertContains(self.client.get(reverse("journeys:dates", args=[self.trip.slug])), "Arrival day")
 
     def test_only_your_trips_and_only_by_post(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)

@@ -363,98 +363,14 @@ def planner_days(trip):
     return days
 
 
-def _stay_row(kind, stay, exact=True, **extra):
-    """A line of the day panel's stays: the hotel's name, then its label, city and (arriving) nights. Visitors (not
-    exact) get the city in the hotel's place, never its name."""
+def _stay_row(kind, stay, **extra):
+    """A line of the day panel's stays: the hotel's name, then its label, city and (arriving) nights."""
     nights_text = f"{stay.nights} night{'s' if stay.nights != 1 else ''}" if kind == "in" else ""
-    if exact:
-        city = stay.city.name if stay.city and stay.city.name not in stay.label else ""
-        name, parts = stay.name or stay.label, [stay.label if stay.name else "", city, nights_text]
-    else:
-        name = nights.city_of(stay)[0]
-        parts = [stay.label if stay.label != name else "", nights_text]
+    city = stay.city.name if stay.city and stay.city.name not in stay.label else ""
+    name, parts = stay.name or stay.label, [stay.label if stay.name else "", city, nights_text]
     return {"kind": kind, "stay": stay, "name": name, "nights": stay.nights, "meta": " · ".join(part for part in parts if part), **extra}
 
 
-def visitor_days(trip, full=False):
-    """A trip's days as its public Calendar page shows them (a visitor, or with full, its secret link or planner):
-    what is visible on the itinerary, with the visitor rules (legs as show_leg leaves them: rounded times, no
-    numbers; stays by their city, never the hotel). The same shape as planner_days, read only: each day's number,
-    date, title, stays rows, all-day activities and the rest by time (journeys and activities)."""
-    titles = day_titles(trip)
-    stays = metro.for_stays(trip, trip.stays.filter(visible=True).select_related("city", "location"), exact=full)
-    days = timeline(trip, full=full, activities=True, only_visible=True)
-    for day in days:
-        date_ = day["day"].date
-        legs, items = [], []
-        for block in day["blocks"]:
-            for entry in block["entries"]:
-                (legs if entry["type"] == "leg" else items).append(entry["obj"])
-        legs = _in_travel_order(legs)
-        for leg in legs:
-            leg.icon = MOVE_ICONS.get(leg.mode_class, "car")
-        all_day = [item for item in items if item.all_day]
-        events = [_event("leg", leg, None, leg.depart_time or BLOCK_START[leg.block], None) for leg in legs]   # shown as leg.shown_depart
-        events += [_event("item", item, item.start_time, item.start_time or BLOCK_START[item.block], None) for item in items if not item.all_day]
-        events.sort(key=lambda e: (e["at"], EVENT_ORDER[e["kind"]]))
-        day.update({
-            "date": date_,
-            "title": titles.get(date_) or (legs[-1].destination.city_name if legs else ""),
-            "legs": legs,
-            "all_day": all_day,
-            "events": events,
-            "stays": ([_stay_row("out", s, full, time=s.check_out_time) for s in stays if s.check_out_date == date_]
-                      + [_stay_row("in", s, full, time=s.check_in_time) for s in stays if s.check_in_date == date_]
-                      + [_stay_row("staying", s, full, night=(date_ - s.check_in_date).days + 1) for s in stays
-                         if s.check_in_date < date_ < s.check_out_date]),
-        })
-    return days
-
-
-# The Calendar page (Aaron, 5 Dec 2026): each date of the trip with a dot for each kind of plan on it.
-CALENDAR_KINDS = [("flight", "Flight"), ("hsr", "High-speed train"), ("train", "Train"), ("boat", "Boat"), ("road", "Road"), ("item", "Activity"),
-                  ("stay", "Check in or out")]
-CALENDAR_MODE = {"flight": "flight", "hsr": "hsr", "train": "train", "metro": "train", "boat": "boat", "ferry": "boat"}
-CALENDAR_WORDS = {"flight": ("flight", "flights"), "hsr": ("high-speed train", "high-speed trains"), "train": ("train", "trains"), "boat": ("boat", "boats"), "road": ("drive or ride", "drives and rides"),
-                  "item": ("activity", "activities"), "stay": ("check-in or out", "check-ins and outs")}
-
-
-def calendar_months(days, today=None):
-    """Months for the Calendar page from a trip's days (planner_days or visitor_days): each a list of weeks, Monday
-    first, each week 7 cells {"date", "day" (the trip's day, or None outside the trip), "kinds" (the dots, in the
-    legend's order), "said" (what the dots mean, in words), "today"}."""
-    if not days:
-        return []
-    by_date = {day["date"]: day for day in days}
-    first, last = days[0]["date"], days[-1]["date"]
-    months, start = [], first.replace(day=1)
-    while start <= last:
-        following = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
-        cursor, weeks = start - timedelta(days=start.weekday()), []
-        while cursor < following:
-            week = []
-            for _ in range(7):
-                day = by_date.get(cursor) if cursor.month == start.month else None
-                counts = _calendar_counts(day) if day else {}
-                week.append({
-                    "date": cursor, "in_month": cursor.month == start.month, "day": day, "today": cursor == today,
-                    "kinds": [kind for kind, _label in CALENDAR_KINDS if counts.get(kind)],
-                    "said": ", ".join(f"{n} {CALENDAR_WORDS[k][n != 1]}" for k, _label in CALENDAR_KINDS for n in [counts.get(k, 0)] if n),
-                })
-                cursor += timedelta(days=1)
-            weeks.append(week)
-        months.append({"first": start, "weeks": weeks})
-        start = following
-    return months
-
-
-def _calendar_counts(day):
-    counts = defaultdict(int)
-    for leg in day["legs"]:
-        counts[CALENDAR_MODE.get(leg.mode_class, "road")] += 1
-    counts["item"] += len(day["all_day"]) + sum(1 for event in day["events"] if event["kind"] == "item")
-    counts["stay"] += sum(1 for row in day["stays"] if row["kind"] in ("in", "out"))
-    return counts
 
 
 def _event(kind, obj, shown, at, end, key=None, moved=False):

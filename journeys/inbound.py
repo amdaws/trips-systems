@@ -13,6 +13,11 @@ in X-Envelope-To (the mail service, a Worker), Mailgun's "recipient", or else th
 email's To/Cc lines. Whatever received it may also say whether it could confirm the
 sender (X-Hub-Mail-Verified: yes or no, from SPF and DKIM); "no" is turned away.
 
+A workflow that reads someone's own mailbox (n8n, picking out travel sites' booking emails) passes each one to
+inbound/email/ (no token in the address): the raw email as the body, the token as "Authorization: Bearer <token>" (so
+the workflow keeps it as a credential), and in X-Inbound-Owner the address of the person whose mailbox it is. It goes
+into their Bookings inbox, matched to one of their trips, with its real sender kept (Aaron, 5 Dec 2026).
+
 GET ?to=<address> answers whether a trip has that address ({"trip": true/false}),
 so the mail service can turn away a mistyped address before the email is sent.
 With "Accept: application/json" a delivery is answered {"result", "message"}:
@@ -133,11 +138,19 @@ def inbound_email(request, token):
         return _answer(request, "ok")
 
     # Sent to the planner's one receiving address: into the inbox of whoever forwarded it, matched to one of their trips.
+    return _answer(request, _into_inbox(address, subject, sender, text))
+
+
+def _into_inbox(address, subject, sender, text, once=False):
+    """Into the Bookings inbox of the person with this address (who forwarded it, or whose mailbox a workflow read),
+    matched to one of their trips: ok, or ignored (not someone here), empty, or with once, duplicate (already in their
+    inbox: a workflow may pass the same email on again)."""
+    listed = not settings.INBOUND_ALLOWED_SENDERS or address in settings.INBOUND_ALLOWED_SENDERS
     if not listed:
         log.warning("Ignored a forwarded email from %s (not an allowed sender)", address or "unknown")
-        return _answer(request, "ignored")
+        return "ignored"
     if not text.strip():
-        return _answer(request, "empty")
+        return "empty"
 
     owner, trips = None, Trip.objects.all()
     if settings.HUB_MODE:
@@ -145,12 +158,38 @@ def inbound_email(request, token):
         owner = get_user_model().objects.filter(email__iexact=address, username__startswith="hub-", is_active=True).first() if address else None
         if owner is None:
             log.warning("Ignored a forwarded email from %s (no Hub person has that address)", address or "unknown")
-            return _answer(request, "ignored")
+            return "ignored"
         trips = Trip.objects.owned_by(owner)
+    kept = booking_import.redact(booking_import.clean_text(text))[:200_000]
+    if once and BookingImport.objects.filter(owner=owner, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200], text=kept).exists():
+        return "duplicate"
     trip = booking_import.guess_trip(booking_import.parse(text, subject=subject), trips)
-    BookingImport.objects.create(
-        trip=trip, owner=owner, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200],
-        text=booking_import.redact(booking_import.clean_text(text))[:200_000],
-    )
+    BookingImport.objects.create(trip=trip, owner=owner, source=BookingImport.Source.EMAIL, subject=subject[:300], sender=sender[:200], text=kept)
     log.info("Received a booking email: %s", subject[:80])
-    return _answer(request, "ok")
+    return "ok"
+
+
+RELAY_WHY = {
+    "ignored": "Nobody here signs in with the address in X-Inbound-Owner, so there is no Bookings inbox to put it in.",
+    "empty": WHY["empty"],
+    "duplicate": "This email is already in that Bookings inbox.",
+}
+
+
+def _bearer(request):
+    kind, _, value = request.headers.get("Authorization", "").partition(" ")
+    return value.strip() if kind.lower() == "bearer" else ""
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def inbound_relay(request):
+    """An email passed on by a workflow that reads someone's own mailbox (see the top of this file). The body is the raw
+    email whatever its Content-Type, as Outlook's and Gmail's own "the whole message" downloads give it, attachments and
+    all. Answered in JSON: {"result": ok, duplicate, empty or ignored, "message"}."""
+    if not settings.INBOUND_EMAIL_TOKEN or not constant_time_compare(_bearer(request), settings.INBOUND_EMAIL_TOKEN):
+        raise Http404
+    subject, sender, text = booking_import.text_from_email(request.body)
+    owner = parseaddr(request.headers.get("X-Inbound-Owner", ""))[1].lower()
+    result = _into_inbox(owner, subject, sender, text, once=True)
+    return JsonResponse({"result": result, "message": RELAY_WHY.get(result, "")})

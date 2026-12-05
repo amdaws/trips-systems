@@ -2,6 +2,7 @@
 people planning the trip forward there under that trip, in the bookings inbox (Aaron, 29 Nov 2026)."""
 
 from datetime import date
+from email.utils import parseaddr
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -136,3 +137,76 @@ class TripEmailTests(TestCase):
     def test_the_planners_one_receiving_address_still_works_as_before(self):
         self.assertEqual(self.client.post(self.url, {"from": "Ben <ben@example.test>", "subject": "Old way", "body-plain": "Booking at Grand Hotel"}).content, b"ok")
         self.assertEqual(BookingImport.objects.get(subject="Old way").owner, self.ben)
+
+
+@override_settings(HUB_MODE=True, HUB_PROXY_KEY=KEY, INBOUND_EMAIL_TOKEN=TOKEN, INBOUND_ALLOWED_SENDERS=[], TRIP_EMAIL_DOMAIN=DOMAIN)
+class MailboxWorkflowTests(TestCase):
+    """inbound/email/ (journeys/inbound.py inbound_relay): a workflow that reads someone's own mailbox (n8n: booking emails
+    from travel sites, in Outlook) passes each raw email on, with the token in a header (Aaron, 5 Dec 2026)."""
+
+    def setUp(self):
+        patcher = mock.patch("core.hub.people", return_value=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        User = get_user_model()
+        self.ann = User.objects.create(username="hub-1", first_name="Ann", email="ann@example.test")
+        self.cy = User.objects.create(username="hub-3", first_name="Cy", email="cy@example.test")
+        self.china = Trip.objects.create(title="China 2027", slug="china-2027", start_date=date(2027, 5, 1), end_date=date(2027, 5, 9), owner=self.ann)
+        self.url = reverse("inbound_relay")
+
+    def relay(self, raw, owner="Ann <ann@example.test>", token=TOKEN, content_type="message/rfc822"):
+        headers = {"X-Inbound-Owner": owner} if owner is not None else {}
+        if token is not None:
+            headers["Authorization"] = f"Bearer {token}"
+        return self.client.post(self.url, raw, content_type=content_type, headers=headers)
+
+    def booking(self, subject="Your booking is confirmed", body="Grand Hotel Beijing, check-in 2 May 2027, booking number 555123"):
+        return email_from("Booking.com <noreply@booking.com>", to="ann@example.test", subject=subject, body=body)
+
+    def test_a_booking_email_goes_into_the_mailbox_owners_inbox_with_its_real_sender(self):
+        answer = self.relay(self.booking())
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(answer.json()["result"], "ok")
+        record = BookingImport.objects.get()
+        self.assertEqual((record.owner, record.source, record.status, record.subject), (self.ann, "email", "new", "Your booking is confirmed"))
+        self.assertEqual(parseaddr(record.sender), ("Booking.com", "noreply@booking.com"), "its real sender, not whoever passed it on")
+        self.assertIn("555123", record.text)
+        self.assertContains(self.client.get(reverse("manage:imports"), headers=hub_headers(1, email=EMAILS[1])), "Your booking is confirmed")
+        self.assertNotContains(self.client.get(reverse("manage:imports"), headers=hub_headers(3, email=EMAILS[3])), "Your booking is confirmed")
+
+    def test_any_content_type_is_read_as_the_raw_email(self):
+        self.assertEqual(self.relay(self.booking(), content_type="text/plain").json()["result"], "ok")
+        self.assertEqual(self.relay(self.booking(subject="Klook voucher"), content_type="application/octet-stream").json()["result"], "ok")
+        self.assertEqual(BookingImport.objects.count(), 2)
+
+    def test_the_same_email_twice_is_kept_once(self):
+        self.assertEqual(self.relay(self.booking()).json()["result"], "ok")
+        again = self.relay(self.booking()).json()
+        self.assertEqual(again["result"], "duplicate")
+        self.assertTrue(again["message"])
+        self.assertEqual(BookingImport.objects.count(), 1)
+        self.assertEqual(self.relay(self.booking(), owner="cy@example.test").json()["result"], "ok", "someone else's inbox is another inbox")
+
+    def test_without_the_right_token_in_the_header_nothing_is_taken(self):
+        self.assertEqual(self.relay(self.booking(), token=None).status_code, 404)
+        self.assertEqual(self.relay(self.booking(), token="wrong").status_code, 404)
+        self.assertEqual(self.client.post(self.url, self.booking(), content_type="message/rfc822", headers={"Authorization": TOKEN, "X-Inbound-Owner": "ann@example.test"}).status_code, 404, "Bearer, or nothing")
+        with override_settings(INBOUND_EMAIL_TOKEN=""):
+            self.assertEqual(self.relay(self.booking(), token="").status_code, 404, "no token set up: the address is closed")
+        self.assertEqual(self.client.get(self.url, headers={"Authorization": f"Bearer {TOKEN}"}).status_code, 405)
+        self.assertFalse(BookingImport.objects.exists())
+
+    def test_it_needs_someone_here_whose_mailbox_it_is(self):
+        for owner in (None, "", "stranger@example.net", "noreply@booking.com"):
+            answer = self.relay(self.booking(), owner=owner).json()
+            self.assertEqual(answer["result"], "ignored", owner)
+            self.assertTrue(answer["message"])
+        self.assertFalse(BookingImport.objects.exists())
+
+    def test_an_email_with_nothing_to_read_is_not_kept(self):
+        self.assertEqual(self.relay(self.booking(body="")).json()["result"], "empty")
+        self.assertFalse(BookingImport.objects.exists())
+
+    def test_the_token_in_the_address_still_works_as_before(self):
+        self.assertEqual(self.client.get(reverse("inbound_email", args=[TOKEN]), {"to": "nobody@example.test"}).json(), {"trip": False})
+        self.assertEqual(self.client.post(reverse("inbound_relay").rstrip("/") + "/" + TOKEN + "/", {"from": "ann@example.test", "subject": "Old way", "body-plain": "Booking at Grand Hotel"}).content, b"ok")

@@ -12,6 +12,7 @@ urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("manage/", include("journeys.manage_urls")),
     path("inbound/email/<str:token>/", inbound.inbound_email, name="inbound_email"),
+    path("inbound/email/", inbound.inbound_relay, name="inbound_relay"),   # a mailbox-reading workflow (n8n); the token in a header
     path("", include("journeys.urls")),
     path("", include("core.urls")),
 ]

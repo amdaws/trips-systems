@@ -18,7 +18,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -29,12 +29,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core import hub
 
-from . import activity_import, booking_costs, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
+from . import activity_import, booking_costs, updates, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
     BookingImportForm,
     ConfirmationForm,
     BudgetItemForm,
     DayForm,
+    EmailChoiceForm,
     ItemForm,
     LegForm,
     PlaceGuideForm,
@@ -269,6 +270,8 @@ def trip_create(request):
             if planning is not None:
                 added, _ = trip.set_co_organisers(request.user, planning.chosen())
             _sync_days(trip)
+            if trip.email_updates:
+                updates.switched_on(trip)
         if added:
             messages.success(request, f"Created '{trip}', planned with {_names(added)}. It's private (only the people planning it) until you change its visibility.")
         else:
@@ -283,11 +286,18 @@ def trip_settings(request, pk):
     form = TripForm(request.POST or None, instance=trip)
     formset = TravellerFormSet(request.POST or None, instance=trip, prefix="travellers")
     planning = _planning_with(request, trip)
-    if request.method == "POST" and form.is_valid() and formset.is_valid() and (planning is None or planning.is_valid()):
+    emails = EmailChoiceForm(request.POST or None, prefix="emails", initial={"me": updates.wants_updates(trip, request.user)})
+    was_on = trip.email_updates
+    if (request.method == "POST" and form.is_valid() and formset.is_valid() and (planning is None or planning.is_valid())
+            and emails.is_valid()):
         added = gone = ()
         with transaction.atomic():
             trip = form.save()
             formset.save()
+            if trip.email_updates and not was_on:
+                updates.switched_on(trip)
+            if emails.cleaned_data["me"] != updates.wants_updates(trip, request.user):
+                updates.set_wants_updates(trip, request.user, emails.cleaned_data["me"])
             if planning is not None:
                 added, gone = trip.set_co_organisers(request.user, planning.chosen())
             added_days, kept = _sync_days(trip)
@@ -302,8 +312,58 @@ def trip_settings(request, pk):
     heir = trip.co_organisers.select_related("user").first()
     return render(request, "manage/trip_form.html", _context(
         trip, "settings", form=form, formset=formset, planning=planning, share=_share_links(request, trip),
+        emails=emails, next_email=_next_email(trip),
         starter=trip.started_by(request.user), heir=person_name(heir.user) if heir else None,
         started_by=person_name(trip.owner) if trip.owner_id else None))
+
+
+def _next_email(trip):
+    """Settings > Emails: what the next email of changes holds, who it goes to, and when."""
+    now = timezone.now()
+    message, since, entries = updates.preview(trip, now)
+    when = timezone.localtime(updates.next_send_time(now))
+    local_since = timezone.localtime(since)
+    return {
+        "count": len(entries), "since": f"{local_since:%a %-d %b}, {local_since:%H:%M}",
+        "when": f"{'today' if when.date() == timezone.localdate(now) else 'tomorrow'} at {when:%H:%M}",
+        "to": _names(updates.recipients(trip)),
+        "sent_at": timezone.localtime(trip.updates_sent_at) if trip.updates_sent_at else None,
+    }
+
+
+@staff_required
+def trip_email_preview(request, pk):
+    """The next email of changes, as it would go now (in a frame on the preview page, or on its own with ?raw=1)."""
+    trip = _trip(request, pk)
+    message, since, entries = updates.preview(trip)
+    if request.GET.get("raw"):
+        if message is None:
+            return render(request, "manage/email_empty.html", {"trip": trip, "since": since})
+        response = HttpResponse(message["html"])
+        response["Cache-Control"] = "no-store"
+        return response
+    return render(request, "manage/email_preview.html", _context(
+        trip, "settings", message=message, since=timezone.localtime(since), count=len(entries)))
+
+
+@staff_required
+@require_POST
+def trip_email_send(request, pk):
+    """Settings > Emails: send the next email of changes now, to everyone who gets them, or to yourself only."""
+    trip = _trip(request, pk)
+    mine = request.POST.get("to") == "me"
+    result = updates.send(trip, only=[request.user] if mine else None)
+    if not result.entries:
+        messages.info(request, "Nothing has changed since the last email, so there was nothing to send.")
+    elif not result.reachable:
+        messages.error(request, "The Hub couldn't be reached to send it just now. Try again in a minute.")
+    elif not result.sent:
+        messages.error(request, "It couldn't be sent: the Hub's email isn't set up, or nobody gets this trip's emails.")
+    elif mine:
+        messages.success(request, "Sent to you. It still goes to everyone at the usual time.")
+    else:
+        messages.success(request, f"Sent to {_names(result.sent)}." + (f" Not sent to {_names(result.missed)}." if result.missed else ""))
+    return redirect(reverse("manage:trip_settings", args=[trip.pk]) + "#emails")
 
 
 @staff_required

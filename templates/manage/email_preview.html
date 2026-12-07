@@ -1,0 +1,14 @@
+{% extends "manage/base.html" %}
+{# Settings > Emails > See it: the next email of the trip's changes, as it would go now (journeys/updates.py). #}
+
+{% block page_title %}The next email{% endblock %}
+
+{% block manage_content %}
+<div class="toolbar"><h1 style="font-size: var(--step-2)">The next email</h1><a class="btn btn--small" href="{% url 'manage:trip_settings' trip.pk %}#emails">← Settings</a></div>
+{% if message %}
+<p class="small muted">Changes since {{ since|date:"D j M, H:i" }}, as it would go now. <strong>Subject:</strong> {{ message.subject }}</p>
+<iframe class="email-preview" src="{% url 'manage:trip_email_preview' trip.pk %}?raw=1" title="The email" style="width:100%;height:80vh;border:0;border-radius:12px;background:#f0f0f3"></iframe>
+{% else %}
+<p>Nothing has changed since {{ since|date:"D j M, H:i" }}, so there's nothing to send yet. Add, change or remove a plan and it shows here.</p>
+{% endif %}
+{% endblock %}

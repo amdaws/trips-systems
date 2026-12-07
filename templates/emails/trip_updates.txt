@@ -1,0 +1,19 @@
+{% autoescape off %}{{ trip.title }}: what changed since {{ since }}
+{{ dates }}{% if countdown %} · {{ countdown }}{% endif %}
+
+{% for action, label, n in counts %}{{ n }} {{ action }}{% if not forloop.last %}, {% endif %}{% endfor %}
+{% for section in sections %}
+
+{{ section.label|upper }}
+{% for e in section.entries %}
+- {{ e.badge }}: {{ e.title }}{% if e.when %} ({{ e.when }}){% endif %}
+{% for f in e.facts %}    {{ f }}
+{% endfor %}{% for d in e.diffs %}    {{ d.label }}: {% if d.was is not None %}{{ d.was|default:"(none)" }} → {% endif %}{{ d.now }}
+{% endfor %}{% if e.by %}    By {{ e.by }}
+{% endif %}{% if e.link %}    {{ e.link }}
+{% endif %}{% endfor %}{% endfor %}
+Open the trip: {{ trip_url }}
+
+Sent to everyone planning {{ trip.title }} ({{ planners }}), each morning after there have been changes.
+Stop these emails, or change them, in the trip's settings: {{ settings_url }}
+{% endautoescape %}

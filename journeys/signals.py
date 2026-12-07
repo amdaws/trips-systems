@@ -48,3 +48,14 @@ for model in (Leg, Stay, Item):
     pre_save.connect(remember_state, sender=model, dispatch_uid=f"remember-{model.__name__}")
     post_save.connect(record_save, sender=model, dispatch_uid=f"record-save-{model.__name__}")
     post_delete.connect(record_delete, sender=model, dispatch_uid=f"record-delete-{model.__name__}")
+
+# The trip's own name, dates, introduction and who can see it, changed (for its planners' daily email: updates.py). Its
+# start is the trip itself, and deleting it takes everything with it.
+pre_save.connect(remember_state, sender=Trip, dispatch_uid="remember-Trip")
+
+
+@receiver(post_save, sender=Trip, dispatch_uid="record-save-Trip")
+def record_trip_save(sender, instance, created, raw=False, **kwargs):
+    if not (raw or created) and getattr(instance, "_state_before", None) is not None:
+        changes.record(instance, TripChange.Action.CHANGED, before=instance._state_before)
+        instance._state_before = None

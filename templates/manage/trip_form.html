@@ -11,7 +11,7 @@
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="alert alert--error">{{ form.non_field_errors }}</div>{% endif %}
   <div class="form-grid">
-    {% for field in form %}{% include "manage/_field.html" %}{% endfor %}
+    {% for field in form %}{% if field.name != "email_updates" %}{% include "manage/_field.html" %}{% endif %}{% endfor %}
   </div>
 
   <fieldset class="card card--flat stack" style="--stack: var(--space-xs)">
@@ -46,8 +46,30 @@
   </fieldset>
   {% endif %}
 
+  <fieldset class="card card--flat stack" id="emails" style="--stack: var(--space-xs)">
+    <legend class="small" style="font-weight:600">Emails</legend>
+    {% include "manage/_field.html" with field=form.email_updates %}
+    {% if emails %}{% include "manage/_field.html" with field=emails.me %}<p class="small muted">Only you: the others choose for themselves.</p>{% endif %}
+  </fieldset>
+
   <div class="btn-row"><button class="btn btn--primary" type="submit">{% if creating %}Create trip{% else %}Save settings{% endif %}</button></div>
 </form>
+
+{% if next_email %}
+<section class="card stack" id="next-email">
+  <h2 style="font-size: var(--step-1)">The next email</h2>
+  <p>{% if next_email.count %}<strong>{{ next_email.count }}</strong> change{{ next_email.count|pluralize }} since {{ next_email.since }}.{% else %}Nothing has changed since {{ next_email.since }}.{% endif %}
+    {% if trip.email_updates %}{% if next_email.to %}It goes {{ next_email.when }} to {{ next_email.to }}{% if not next_email.count %}, if anything changes by then{% endif %}.{% else %}Nobody gets them at the moment: everyone planning this trip has stopped them.{% endif %}{% else %}The daily email is off: tick "Email a daily summary of changes" above to send it each morning.{% endif %}</p>
+  {% if next_email.sent_at %}<p class="small muted">The last one covered changes up to {{ next_email.sent_at|date:"D j M, H:i" }}.</p>{% endif %}
+  <div class="btn-row">
+    <a class="btn btn--small" href="{% url 'manage:trip_email_preview' trip.pk %}">See it</a>
+    {% if next_email.count %}
+    <form method="post" action="{% url 'manage:trip_email_send' trip.pk %}">{% csrf_token %}<input type="hidden" name="to" value="me"><button class="btn btn--small" type="submit">Email it to me only</button></form>
+    {% if next_email.to %}<form method="post" action="{% url 'manage:trip_email_send' trip.pk %}">{% csrf_token %}<input type="hidden" name="to" value="everyone"><button class="btn btn--small" type="submit">Send it to everyone now</button></form>{% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 
 {% if share %}
 <section class="card stack">

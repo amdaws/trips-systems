@@ -12,19 +12,25 @@ line per plan:
 
 Each page lists its own kind of plan (the itinerary stays transport only) and links to the others.
 Stays read by their label and city everywhere, never the hotel itself.
+
+Each change also notes who made it (ActingAs: the person behind the request) and, since 7 Dec 2026, everything it looked
+like before, for the daily email to the people planning the trip (updates.py).
 """
 
+import contextvars
 from datetime import date, timedelta
 
 from django.utils import timezone
 
-from .models import Item, Leg, Stay, TripChange
+from .models import Item, Leg, Stay, Trip, TripChange
 from .presenters import date_label
 
 WINDOW = timedelta(days=30)
 MOST = 30
 
-KINDS = {Leg: TripChange.Kind.LEG, Stay: TripChange.Kind.STAY, Item: TripChange.Kind.ITEM}
+KINDS = {Leg: TripChange.Kind.LEG, Stay: TripChange.Kind.STAY, Item: TripChange.Kind.ITEM, Trip: TripChange.Kind.TRIP}
+# The trip's own name, dates and so on are kept too, for the planners' email only (updates.py): never in this list.
+PLANS = [TripChange.Kind.LEG, TripChange.Kind.STAY, TripChange.Kind.ITEM]
 
 # How each changed detail is described ("Changed: times, route").
 WORDS = {
@@ -35,7 +41,33 @@ WORDS = {
     "times": "check-in times", "property": "property", "address": "address",
     "title": "name", "description": "description", "date": "day", "block": "time", "start_time": "time",
     "end_time": "time", "place": "place", "links": "links", "notes": "notes",
+    "start_date": "dates", "end_date": "dates", "visibility": "who can see it", "summary": "introduction",
 }
+
+
+_actor = contextvars.ContextVar("trip_change_actor", default=None)   # a person, or the request they're behind
+
+
+class ActingAs:
+    """Middleware: changes made while answering a request are noted as that person's (who they are is only looked up
+    when a change is kept)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        token = _actor.set(request)
+        try:
+            return self.get_response(request)
+        finally:
+            _actor.reset(token)
+
+
+def _acting():
+    """Who is making changes just now: the signed-in person behind the request, or None (a background job, say)."""
+    actor = _actor.get()
+    user = getattr(actor, "user", actor)
+    return user if getattr(user, "is_authenticated", False) and getattr(user, "pk", None) else None
 
 
 def _text(value):
@@ -57,22 +89,28 @@ def state(obj):
             "label": obj.label, "kind": obj.kind, "city": obj.city.name if obj.city else "",
             "check_in": obj.check_in_date, "check_out": obj.check_out_date,
         }
-        private = {"property": obj.name, "address": obj.address, "times": f"{_text(obj.check_in_time)} {_text(obj.check_out_time)}"}
+        private = {"property": obj.name, "address": obj.address, "times": f"{_text(obj.check_in_time)} {_text(obj.check_out_time)}",
+                   "status": obj.status}
+    elif isinstance(obj, Trip):
+        public = {"title": obj.title, "start_date": obj.start_date, "end_date": obj.end_date, "summary": obj.summary}
+        private = {"visibility": obj.visibility}
     else:
         public = {
             "title": obj.title, "description": obj.description, "date": obj.day.date, "block": obj.block,
             "start_time": obj.start_time, "end_time": obj.end_time,
             "place": obj.place.name if obj.place else "", "address": obj.address, "links": obj.links,
         }
-        private = {"notes": obj.private_notes}
+        private = {"notes": obj.private_notes, "status": obj.status}
     return {
         "public": {key: _text(value) for key, value in public.items()},
         "private": {key: _text(value) for key, value in private.items()},
-        "visible": obj.visible,
+        "visible": getattr(obj, "visible", True),
     }
 
 
 def _trip_id(obj):
+    if isinstance(obj, Trip):
+        return obj.pk
     return obj.day.trip_id if isinstance(obj, Item) else obj.trip_id
 
 
@@ -95,9 +133,11 @@ def record(obj, action, before=None):
     data = {"public": shown["public"], "private": shown["private"]}
     if action == TripChange.Action.CHANGED:
         data["was"] = before["public"]  # what visitors saw until now, should this make it private
+        data["was_private"] = before["private"]   # and the rest, for the planners' email (updates.py)
     return TripChange.objects.create(
         trip_id=_trip_id(obj), kind=KINDS[type(obj)], object_id=obj.pk, action=action, data=data, changed=changed,
         public_before=bool(before), public_after=bool(after),   # visitors see every plan of a trip they can open (5 Dec 2026)
+        by=_acting(),
     )
 
 
@@ -161,7 +201,7 @@ def _describe(trip, change, full, urls, public=None):
 def recent(trip, full, urls):
     """The last 30 days of changes this viewer may see, newest first, one line per plan (all kinds)."""
     groups = {}
-    for change in trip.changes.filter(created_at__gte=timezone.now() - WINDOW):
+    for change in trip.changes.filter(created_at__gte=timezone.now() - WINDOW, kind__in=PLANS):
         groups.setdefault((change.kind, change.object_id), []).append(change)
     lines = []
     for group in groups.values():
@@ -200,7 +240,7 @@ def for_page(trip, full, urls, tab):
     lines = recent(trip, full, urls)
     kind = PAGES[tab]
     others = []
-    for other in TripChange.Kind.values:
+    for other in PLANS:
         count = sum(1 for line in lines if line["kind"] == other)
         if other != kind and count:
             noun, page = NOUNS[other]

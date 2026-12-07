@@ -75,6 +75,29 @@ def people():
     return out
 
 
+def send_email(hub_ids, subject, text, html, unsubscribe=None, kind="mail"):
+    """Ask the Hub to email these Hub people (the planner's daily summary of a trip's changes: journeys/updates.py). The Hub
+    sends to the address it has for each, and only to people whose account is active and who can still open the planner
+    (the Hub's server/src/routes/planner.js), so the planner never needs anyone's address. Server to server, with the same
+    key as people(). Returns {"sent": [ids], "skipped": [...], "email_ready": bool}, or None when the Hub can't be asked."""
+    body = {"to": list(hub_ids), "subject": subject, "text": text, "html": html, "kind": kind}
+    if unsubscribe:
+        body["unsubscribe"] = unsubscribe
+    request = urllib.request.Request(settings.HUB_API + "/api/internal/planner/mail", data=json.dumps(body).encode(), method="POST",
+                                     headers={"X-Hub-Proxy-Key": settings.HUB_PROXY_KEY, "Content-Type": "application/json",
+                                              "Accept": "application/json"})
+    try:
+        with _opener.open(request, timeout=60) as response:
+            data = json.load(response)
+    except (OSError, ValueError) as error:
+        log.warning("Could not ask the Hub to send an email: %s", error)
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("sent"), list):
+        return None
+    return {"sent": [i for i in data["sent"] if type(i) is int], "skipped": data.get("skipped") or [],
+            "email_ready": bool(data.get("emailReady"))}
+
+
 def hub_id(user):
     """The Hub person's id of a planner account ("hub-<id>"), or None for an account of the planner's own."""
     rest = user.username[4:] if user.username.startswith("hub-") else ""

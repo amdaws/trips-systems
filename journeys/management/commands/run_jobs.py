@@ -9,14 +9,14 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 from django.utils import timezone
 
-from journeys import adsb_archive, china_rail, driving, flight_tracks, live_flights, metro, money, routing, transit, walking, weather
+from journeys import adsb_archive, china_rail, updates, driving, flight_tracks, live_flights, metro, money, routing, transit, walking, weather
 from journeys.models import ExchangeRate, Leg, MetroNetwork, Stay, Trip
 
 log = logging.getLogger("journeys")
 
 
 class Command(BaseCommand):
-    help = "Background work: trace waiting routes, find hotels' metro stations, refresh exchange rates and weather. Run by trips-jobs.timer."
+    help = "Background work: email each trip's daily changes, trace waiting routes, find hotels' metro stations, refresh exchange rates and weather. Run by trips-jobs.timer."
 
     def add_arguments(self, parser):
         # The long jobs below wait for room in this budget before they start (a route up to 400 seconds, a city's walking
@@ -24,7 +24,7 @@ class Command(BaseCommand):
         # flights run every 2 minutes on their own (--part live), the rest with the full budget (--part rest).
         parser.add_argument("--max-seconds", type=int, default=1500)
         parser.add_argument("--part", choices=["all", "live", "rest"], default="all",
-                            help="live: only the positions of flights in the air; rest: everything else; all: both (the default).")
+                            help="live: only the positions of flights in the air (and each morning's trip emails); rest: everything else; all: both (the default).")
 
     def handle(self, *args, **options):
         part = options["part"]
@@ -38,6 +38,7 @@ class Command(BaseCommand):
             deadline = time.monotonic() + options["max_seconds"]
             if part != "rest":
                 self.record_live_flights()
+                self.send_trip_updates()   # in the quick part, so they go within a couple of minutes of the hour
             if part == "live":
                 return
             self.expire_flight_tracks()
@@ -59,6 +60,16 @@ class Command(BaseCommand):
                 self.stdout.write(f"Live flight {line}")
         except Exception as exc:
             log.warning("Recording live flights failed: %s", exc)
+
+    def send_trip_updates(self):
+        """Each morning, the email of each trip's changes to the people planning it (updates.py)."""
+        try:
+            for trip, result in updates.send_due():
+                if result.entries:
+                    self.stdout.write(f"Emailed {trip}'s {result.entries} change(s) to {len(result.sent)} of {len(result.sent) + len(result.missed)}"
+                                      + ("" if result.reachable else " (the Hub could not be reached; trying again next run)"))
+        except Exception as exc:
+            log.warning("Sending trip update emails failed: %s", exc)
 
     def expire_flight_tracks(self):
         """Flightradar24 data may be kept for 30 days at most: redraw older tracks as arcs, and

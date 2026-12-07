@@ -112,7 +112,7 @@ class TripForm(forms.ModelForm):
     class Meta:
         model = Trip
         fields = ["title", "slug", "start_date", "end_date", "summary", "visibility", "hide_dates", "train_ticket_window",
-                  "show_countdown", "countdown_to", "countdown_label", "notes", "email_name"]
+                  "show_countdown", "countdown_to", "countdown_label", "notes", "email_name", "email_updates"]
         widgets = {"start_date": DATE, "end_date": DATE, "summary": forms.Textarea(attrs={"rows": 3}), "notes": forms.Textarea(attrs={"rows": 4}),
                    "countdown_to": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
         help_texts = {"slug": "Used in the public address: /trips/<slug>/"}
@@ -167,6 +167,12 @@ class TripForm(forms.ModelForm):
 
 
 TravellerFormSet = inlineformset_factory(Trip, Traveller, fields=["name", "initials"], extra=1, can_delete=True)
+
+
+class EmailChoiceForm(forms.Form):
+    """Settings > Emails: whether this person gets the trip's daily summary of changes (journeys/updates.py)."""
+
+    me = forms.BooleanField(label="Send them to me", required=False)
 
 
 class PlanningWithForm(forms.Form):

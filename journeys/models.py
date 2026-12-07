@@ -351,6 +351,13 @@ class Trip(models.Model):
     # The trip's own address for booking emails: <email_name>@TRIP_EMAIL_DOMAIN. What its planners forward there waits in the
     # bookings inbox under this trip (journeys/inbound.py). Empty: no address of its own.
     email_name = models.CharField("booking email address", max_length=40, unique=True, null=True, blank=True)
+    # Emails to the people planning the trip (journeys/updates.py): each morning, what was added, changed and removed since
+    # the last one. updates_sent_at: up to when the last one went (the next one starts there).
+    email_updates = models.BooleanField(
+        "email a daily summary of changes", default=False,
+        help_text="Each morning, everyone planning this trip gets an email with what was added, changed and removed since the "
+                  "last one. Nothing is sent on a day without changes. Each person can stop them for themselves.")
+    updates_sent_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -493,6 +500,20 @@ class CoOrganiser(models.Model):
 
     def __str__(self):
         return f"{person_name(self.user)} plans {self.trip}"
+
+
+class TripEmailChoice(models.Model):
+    """One person's choice about a trip's emails (journeys/updates.py). Without one they get what the trip sends."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="email_choices")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    updates = models.BooleanField("the daily summary of changes", default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["trip", "user"], name="one_email_choice_per_trip")]
+
+    def __str__(self):
+        return f"{person_name(self.user)}: {self.trip} emails {'on' if self.updates else 'off'}"
 
 
 class Traveller(models.Model):
@@ -1114,13 +1135,15 @@ class PlaceGuide(models.Model):
 
 
 class TripChange(models.Model):
-    """A transport leg, stay or activity added, changed or removed, for the trip's "Recently updated" list.
+    """A transport leg, stay or activity added, changed or removed, for the trip's "Recently updated" list (and the trip's
+    own details changed, for its planners' daily email only).
     `data` is what it looked like afterwards (before, for a removal); see changes.py."""
 
     class Kind(models.TextChoices):
         LEG = "leg", "Transport"
         STAY = "stay", "Stay"
         ITEM = "item", "Activity"
+        TRIP = "trip", "The trip itself"   # its name, dates and so on: for the planners' email only (updates.py)
 
     class Action(models.TextChoices):
         ADDED = "added", "Added"
@@ -1136,6 +1159,8 @@ class TripChange(models.Model):
     changed = models.JSONField(default=list, help_text="Which details changed.")
     public_before = models.BooleanField(default=False)
     public_after = models.BooleanField(default=False)
+    # Who made it (changes.acting_as): empty for background jobs, and for changes kept before 7 Dec 2026.
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["created_at", "id"]

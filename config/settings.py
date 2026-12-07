@@ -56,6 +56,15 @@ if HUB_MODE and len(HUB_PROXY_KEY) < 32:
 # whom (core/hub.people), sending HUB_PROXY_KEY.
 HUB_API = os.environ.get("HUB_API", "http://api:8080").rstrip("/")
 
+# Where people open the site, for the links in the planner's emails (journeys/updates.py): in the Hub, the Hub's own address
+# (HUB_ORIGIN, as the Hub has it; deploy/docker-compose.planner.yml passes it on), e.g. https://example.com. Empty: the
+# first trusted origin below.
+SITE_ORIGIN = (os.environ.get("PLANNER_ORIGIN") or os.environ.get("HUB_ORIGIN") or "").strip().rstrip("/")
+if not SITE_ORIGIN and CSRF_TRUSTED_ORIGINS:
+    SITE_ORIGIN = CSRF_TRUSTED_ORIGINS[0].rstrip("/")
+# The hour (site time) the daily summary of a trip's changes goes out to the people planning it.
+TRIP_UPDATES_HOUR = int(os.environ.get("TRIP_UPDATES_HOUR", "7"))
+
 
 # Application definition
 
@@ -80,6 +89,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # In the Hub: who the person is comes from the Hub, not from the planner's own login (does nothing otherwise).
     "core.hub.HubIdentityMiddleware",
+    # Changes to a trip's plans are noted as made by whoever is signed in (journeys/changes.py).
+    "journeys.changes.ActingAs",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",

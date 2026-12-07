@@ -1,0 +1,88 @@
+{% comment %}
+The daily email of a trip's changes to the people planning it (journeys/updates.py). Email apps keep little of a page's
+styling, so it is tables with the styles written on each part. Light by default, after the planner's light look; dark
+(the <style> below) in the email apps that follow the device's setting and keep a <style>.
+{% endcomment %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ trip.title }}: what changed</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  a { color: #c3132d; }
+  @media (prefers-color-scheme: dark) {
+    .tu-page { background: #0d0d10 !important; }
+    .tu-card { background: #16161b !important; }
+    .tu-entry { background: #1d1d23 !important; }
+    .tu-ink { color: #efeff3 !important; }
+    .tu-ink2 { color: #b0b0bb !important; }
+    .tu-ink3 { color: #8a8a95 !important; }
+    .tu-was { color: #7d7d88 !important; }
+    .tu-link { color: #ff7380 !important; }
+    .tu-chip-changed { background: #3a2a0c !important; color: #ffc46b !important; }
+    .tu-chip-added { background: #0f2e1b !important; color: #7fd8a0 !important; }
+    .tu-chip-removed { background: #3a0f17 !important; color: #ff8d99 !important; }
+    .tu-foot { color: #8a8a95 !important; }
+  }
+  @media (max-width: 520px) {
+    .tu-pad { padding-left: 18px !important; padding-right: 18px !important; }
+    .tu-title { font-size: 22px !important; }
+  }
+</style>
+</head>
+<body class="tu-page" style="margin:0;padding:0;background:#f0f0f3;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{{ total }} update{{ total|pluralize }} to {{ trip.title }} since {{ since }}: {% for action, label, n in counts %}{{ n }} {{ action }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+<table role="presentation" class="tu-page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f3">
+  <tr><td align="center" style="padding:24px 12px 32px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px">
+
+      <tr><td class="tu-pad" style="background:#0d0d10;border-radius:14px 14px 0 0;padding:22px 28px 20px;border-bottom:3px solid #ff3b4e">
+        <div style="font:600 11px/1.2 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ff7380">Trip Planner &middot; What changed</div>
+        <div class="tu-title" style="font:700 26px/1.2 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff;margin-top:8px">{{ trip.title }}</div>
+        <div style="font:14px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#b0b0bb;margin-top:6px">{{ dates }}{% if countdown %} &middot; <span style="color:#ffb3bb">{{ countdown }}</span>{% endif %}</div>
+      </td></tr>
+
+      <tr><td class="tu-card tu-pad" style="background:#ffffff;border-radius:0 0 14px 14px;padding:22px 28px 26px">
+        <div class="tu-ink2" style="font:15px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#474752">Since {{ since }}:</div>
+        <div style="margin:10px 0 6px;font:600 13px/1 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">{% for action, label, n in counts %}<span class="tu-chip-{{ action }}" style="display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:999px;{% if action == 'changed' %}background:#fff1d9;color:#8a5400{% elif action == 'added' %}background:#e3f5e9;color:#17683a{% else %}background:#fde6e9;color:#a8122d{% endif %}">{{ n }} {{ action }}</span>{% endfor %}</div>
+
+        {% for section in sections %}
+        <div class="tu-ink" style="font:700 13px/1.2 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#16161b;margin:22px 0 10px">{{ section.label }}</div>
+        {% for e in section.entries %}
+        <table role="presentation" class="tu-entry" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f7f9;border-radius:10px;margin:0 0 10px;border-left:4px solid {% if section.action == 'changed' %}#e09a1a{% elif section.action == 'added' %}#25a55a{% else %}#e0233d{% endif %}">
+          <tr><td style="padding:12px 14px 12px 14px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+            <div class="tu-ink3" style="font:600 11px/1.3 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#676773">{{ e.badge }}</div>
+            <div class="tu-ink" style="font:600 16px/1.35 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16161b;margin-top:2px{% if section.action == 'removed' %};text-decoration:line-through{% endif %}">{{ e.title }}</div>
+            {% if e.when %}<div class="tu-ink2" style="font:14px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#474752">{{ e.when }}</div>{% endif %}
+            {% if e.facts %}<div class="tu-ink3" style="font:13px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#676773;margin-top:4px">{{ e.facts|join:" · " }}</div>{% endif %}
+            {% if e.diffs %}
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px">
+              {% for d in e.diffs %}<tr>
+                <td class="tu-ink3" style="padding:3px 14px 3px 0;font:13px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#676773;white-space:nowrap;vertical-align:top">{{ d.label }}</td>
+                <td class="tu-ink" style="padding:3px 0;font:13px/1.45 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16161b;vertical-align:top">{% if d.was is not None %}<span class="tu-was" style="color:#8a8a95;text-decoration:line-through">{{ d.was|default:"(none)" }}</span> &rarr; {% endif %}<strong>{{ d.now }}</strong></td>
+              </tr>{% endfor %}
+            </table>
+            {% endif %}
+            {% if e.by or e.link %}<div class="tu-ink3" style="font:12px/1.4 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#8a8a95;margin-top:8px">{% if e.by %}By {{ e.by }}{% endif %}{% if e.by and e.link %} &middot; {% endif %}{% if e.link %}<a class="tu-link" href="{{ e.link }}" style="color:#c3132d;text-decoration:none;font-weight:600">Open in the planner &rsaquo;</a>{% endif %}</div>{% endif %}
+          </td></tr>
+        </table>
+        {% endfor %}
+        {% endfor %}
+
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px"><tr>
+          <td style="border-radius:10px;background:#e0233d"><a href="{{ trip_url }}" style="display:inline-block;padding:12px 20px;font:600 15px/1 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none;border-radius:10px">Open the trip</a></td>
+        </tr></table>
+      </td></tr>
+
+      <tr><td class="tu-foot tu-pad" style="padding:18px 28px 0;font:12px/1.55 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#7a7a85">
+        Sent to everyone planning {{ trip.title }} ({{ planners }}), each morning after there have been changes.
+        <a class="tu-link" href="{{ settings_url }}" style="color:#c3132d">Stop these emails, or change them</a> in the trip's settings.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

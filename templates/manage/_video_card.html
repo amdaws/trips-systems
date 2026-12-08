@@ -1,0 +1,26 @@
+{% comment %} A saved video as a card (a trip's Inspiration, the inbox): its still, platform and votes, then its words, place
+   and tags. `move`: a Move to trip control, in the inbox. {% endcomment %}
+<li class="n-vcard" data-light>
+  <div class="n-vcard__still">
+    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="" loading="lazy" decoding="async">{% else %}<span class="n-vcard__none">{{ video.get_platform_display }}</span>{% endif %}
+    <span class="n-plat n-plat--{{ video.platform }}">{{ video.get_platform_display }}</span>
+    {% if video.lead %}<span class="n-vcard__score{% if video.lead.0 == 'must' %} n-vcard__score--must{% endif %}">{{ video.lead.1 }}</span>{% endif %}
+    {% if video.embed_url %}<span class="n-vcard__play" aria-hidden="true"><i class="n-i n-i--play"></i></span>{% endif %}
+  </div>
+  <div class="n-vcard__body">
+    <a class="n-vcard__title" href="{{ video.get_absolute_url }}">{{ video.heading }}</a>
+    <p class="n-vcard__meta">{% if video.author %}{{ video.author }} · {% endif %}<span class="n-mono">{{ video.created_at|date:"j M" }}</span>{% if video.saved_name and video.saved_name != "you" %} · {{ video.saved_name }}{% endif %}</p>
+    {% if video.place %}<p class="n-vcard__place"><i class="n-i n-i--pin" aria-hidden="true"></i>{{ video.place.name }}</p>{% endif %}
+    {% if video.item %}<p class="n-vcard__planned"><i class="n-i n-i--check" aria-hidden="true"></i> Planned for {{ video.item.day.date|date:"D j M" }}</p>{% endif %}
+    {% if video.tag_list %}<ul class="n-tags" role="list" aria-label="Tags">{% for tag in video.tag_list %}<li>{{ tag }}</li>{% endfor %}</ul>{% endif %}
+    {% if move and trips %}
+    <form method="post" action="{% url 'manage:video_move' video.pk %}" class="n-vcard__move">
+      {% csrf_token %}
+      <label class="visually-hidden" for="move-{{ video.pk }}">Move to a trip</label>
+      <select id="move-{{ video.pk }}" name="trip" class="input input--small">{% for t in trips %}<option value="{{ t.pk }}">{{ t.title }}</option>{% endfor %}</select>
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="btn btn--small">Move</button>
+    </form>
+    {% endif %}
+  </div>
+</li>

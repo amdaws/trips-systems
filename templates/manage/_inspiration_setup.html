@@ -1,0 +1,15 @@
+{# How to make the iPhone's Share button save a video here: a Shortcut that opens the Save page with the shared link. #}
+<section class="n-panel stack" id="iphone" aria-labelledby="iphone-h" data-light>
+  <h2 class="n-rule" id="iphone-h"><span>Save from your iPhone's Share button</span></h2>
+  <p class="n-dim">Set this up once, in the Shortcuts app. After that, in TikTok, Instagram, Facebook or YouTube, press <strong>Share</strong>, then <strong>More</strong> (or <strong>Share to…</strong>), then <strong>Save to Trip Planner</strong>. The planner opens with the video, ready to save to a trip or to this inbox.</p>
+  <ol class="n-steps">
+    <li>Open <strong>Shortcuts</strong> and press <strong>+</strong> to start a new shortcut. Press its name at the top, choose <strong>Rename</strong>, and call it <strong>Save to Trip Planner</strong>.</li>
+    <li>Press <strong>Add Action</strong>, search for <strong>URL Encode</strong> and add it. If it doesn't already say <em>Encode Shortcut Input</em>, press its blue word and choose <strong>Shortcut Input</strong>.</li>
+    <li>Add the <strong>Text</strong> action and paste this address into it:
+      <div class="n-copy"><code data-copy-source>{{ save_url }}</code><button type="button" class="btn btn--small" data-copy>Copy</button></div>
+      Then, right after <code>?u=</code>, insert the variable <strong>URL Encoded Text</strong> (it's offered above the keyboard).</li>
+    <li>Add the <strong>Open URLs</strong> action. It opens the Text above.</li>
+    <li>Press <strong>ⓘ</strong> (the shortcut's details) and turn on <strong>Show in Share Sheet</strong>. Back in the shortcut, where it says it receives <em>Any</em> input, choose just <strong>URLs</strong> and <strong>Text</strong>. Press <strong>Done</strong>.</li>
+  </ol>
+  <p class="hint">It opens in Safari, so be signed in to the Hub there. If Save to Trip Planner isn't in an app's share sheet, scroll to the end of its row of apps, press <strong>More</strong> or <strong>Edit Actions</strong>, and add it as a favourite.</p>
+</section>

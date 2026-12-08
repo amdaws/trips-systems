@@ -1,0 +1,126 @@
+{% extends "manage/base.html" %}
+{% load static %}
+{% comment %} One saved video (journeys/video_views.video): the platform's player (loaded only on Play), then what it is, the
+   planners' votes, the places Claude found (Make it an activity), the note and tags, and Move or Remove. In the inbox it
+   has no trip: no votes, places to plan or activities yet. {% endcomment %}
+
+{% block page_title %}{{ video.heading }} · Inspiration{% endblock %}
+
+{% block manage_content %}
+<p style="margin-block-end: 1rem">
+  {% if video.trip %}<a class="btn btn--subtle btn--small" href="{% url 'manage:trip_videos' video.trip.pk %}"><i class="n-i n-i--back" aria-hidden="true"></i>Inspiration</a>
+  {% else %}<a class="btn btn--subtle btn--small" href="{% url 'manage:inspiration' %}"><i class="n-i n-i--back" aria-hidden="true"></i>Your inbox</a>{% endif %}
+</p>
+
+<div class="n-video{% if not video.tall %} n-video--wide{% endif %}">
+  <div class="n-player" data-player{% if video.embed_url %} data-src="{{ video.embed_url }}"{% endif %} data-title="{{ video.heading }}">
+    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="">{% endif %}
+    {% if video.embed_url %}
+    <a class="n-player__go" href="{{ video.url }}" target="_blank" rel="noopener" data-play><i class="n-i" aria-hidden="true"></i>Play</a>
+    {% else %}
+    <p class="n-player__none">{{ video.get_platform_display }} doesn't let other sites play this one.<br><a href="{{ video.url }}" target="_blank" rel="noopener">Open it there</a></p>
+    {% endif %}
+  </div>
+
+  <div class="n-video__side">
+    <header class="n-video__head">
+      <p class="n-row"><span class="n-plat n-plat--{{ video.platform }}">{{ video.get_platform_display }}</span>{% if not video.trip %}<span class="n-dim small">In your inbox: only you see it</span>{% endif %}</p>
+      <h1 class="n-video__title">{{ video.heading }}</h1>
+      <p class="n-video__by">{% if video.author %}By {% if video.author_url %}<a href="{{ video.author_url }}" target="_blank" rel="noopener nofollow">{{ video.author }}</a>{% else %}{{ video.author }}{% endif %} · {% endif %}Saved by {{ video.saved_name|default:"someone" }} on <span class="n-mono">{{ video.created_at|date:"j M Y" }}</span></p>
+      {% if video.summary %}<p class="n-dim">{{ video.summary }}</p>{% endif %}
+      {% if video.title and video.title|length > video.heading|length %}<details class="n-caption"><summary>The whole caption</summary>{{ video.title }}</details>{% endif %}
+      {% if not video.title and not video.still %}<p class="hint">{% if video.platform == "tiktok" %}TikTok shares only its player with the planner: its caption shows when it plays{% if claude and video.trip %}, and Find the places has Claude look it up on the web{% endif %}.{% else %}{{ video.get_platform_display }} didn't share its details with the planner: it may be a private post, which only plays in the app.{% endif %}</p>{% endif %}
+      <div class="n-actions">
+        <a class="btn" href="{{ video.url }}" target="_blank" rel="noopener">Open in {{ video.get_platform_display }} <i class="n-i n-i--out" aria-hidden="true"></i></a>
+        {% if video.trip %}<a class="btn btn--primary" href="{% url 'manage:item_create' video.trip.pk %}?video={{ video.pk }}&amp;next={{ request.path|urlencode }}"><i class="n-i n-i--plus" aria-hidden="true"></i>Make it an activity</a>{% endif %}
+      </div>
+      {% if video.item %}<p class="n-vcard__planned"><i class="n-i n-i--check" aria-hidden="true"></i> Planned: <a href="{% url 'manage:item_edit' video.trip.pk video.item.pk %}?next={{ request.path|urlencode }}">{{ video.item.title }}</a>, {{ video.item.day.date|date:"D j M" }}</p>{% endif %}
+    </header>
+
+    {% if video.trip %}
+    <section class="n-panel stack" style="--stack: 0.75rem" aria-labelledby="votes-h" data-light>
+      <h2 class="n-rule" id="votes-h"><span>Votes</span></h2>
+      <form method="post" action="{% url 'manage:video_vote' video.pk %}" class="n-votes">
+        {% csrf_token %}
+        <input type="hidden" name="mine" value="{{ video.mine }}">
+        {% for value, label, names in video.buttons %}
+        <button type="submit" class="n-vote n-vote--{{ value }}" name="choice" value="{{ value }}" aria-pressed="{% if video.mine == value %}true{% else %}false{% endif %}">
+          <strong>{{ names|length }}</strong>{{ label }}<small>{{ names|join:", "|default:"&nbsp;" }}</small>
+        </button>
+        {% endfor %}
+      </form>
+      <p class="hint">Everyone planning {{ video.trip.title }} can vote. Press yours again to take it back.</p>
+    </section>
+    {% endif %}
+
+    <section class="n-panel stack" style="--stack: 0.75rem" aria-labelledby="places-h" data-light>
+      <h2 class="n-rule" id="places-h"><span>Places in it</span>{% if places %}<span class="n-mono">{{ places|length }}</span>{% endif %}</h2>
+      {% if places %}
+      <ul class="n-places" role="list">
+        {% for p in places %}
+        <li class="n-place">
+          <span class="n-place__name">{{ p.name }}{% if p.name_local %} <span class="local">{{ p.name_local }}</span>{% endif %} <span class="n-dim small">· {{ p.kind_label }}{% if p.city %} · {{ p.city }}{% endif %}</span></span>
+          {% if p.why %}<span class="n-place__why">{{ p.why }}</span>{% endif %}
+          <span class="n-place__do">
+            {% if p.pinned %}<a class="btn btn--small btn--subtle" href="https://maps.apple.com/?q={{ p.name|urlencode }}&amp;ll={{ p.pinned.lat|stringformat:'.6f' }},{{ p.pinned.lon|stringformat:'.6f' }}" target="_blank" rel="noopener"><i class="n-i n-i--pin" aria-hidden="true"></i>Map</a>
+            {% else %}<span class="n-dim small">Not found on the map</span>{% endif %}
+            {% if video.trip %}<a class="btn btn--small" href="{% url 'manage:item_create' video.trip.pk %}?video={{ video.pk }}&amp;place={{ p.index }}&amp;next={{ request.path|urlencode }}">Make it an activity</a>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if video.trip %}<p class="hint">They're on the trip's map too: <a href="{% url 'manage:trip' video.trip.pk %}">Itinerary</a>, under Places from saved videos.</p>{% endif %}
+      {% elif video.places_at %}
+      <p class="n-dim small">Claude couldn't tell which places it shows from its caption. Add a note naming them, and ask again.</p>
+      {% endif %}
+      {% if claude %}
+      <form method="post" action="{% url 'manage:video_places' video.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn{% if not places %} btn--primary{% endif %}" data-busy-text="Finding the places… (up to half a minute)"><i class="n-i n-i--spark" aria-hidden="true"></i>{% if places %}Find the places again{% else %}Find the places with Claude{% endif %}</button>
+      </form>
+      {% if not places %}<p class="hint">Claude reads the caption and your note, checks the places on the web, and pins them on the trip's map.</p>{% endif %}
+      {% elif not places %}
+      <p class="hint">With Claude set up on the planner, it would read the caption and find the places it shows.</p>
+      {% endif %}
+    </section>
+
+    <section class="n-panel" aria-labelledby="note-h" data-light>
+      <h2 class="n-rule" id="note-h"><span>Note and tags</span></h2>
+      <form method="post" action="{% url 'manage:video_edit' video.pk %}" class="form stack" style="--stack: 0.9rem">
+        {% csrf_token %}
+        <div class="field">
+          <label for="v-note">Note</label>
+          <textarea id="v-note" name="note" rows="3" placeholder="Why it's worth it, when to go, what to order…">{{ video.note }}</textarea>
+        </div>
+        <div class="field">
+          <label for="v-tags">Tags</label>
+          <input id="v-tags" name="tags" value="{{ video.tags }}" autocomplete="off" autocapitalize="off" placeholder="food, view" data-tags>
+          {% if tag_choices %}<div class="n-tags">{% for t in tag_choices %}<button type="button" class="n-tag" data-tag="{{ t }}">+ {{ t }}</button>{% endfor %}</div>{% endif %}
+        </div>
+        <div><button type="submit" class="btn btn--primary">Save</button></div>
+      </form>
+    </section>
+
+    <section class="n-panel stack" style="--stack: 0.75rem" aria-labelledby="move-h" data-light>
+      <h2 class="n-rule" id="move-h"><span>{% if video.trip %}Move or remove{% else %}Move it into a trip{% endif %}</span></h2>
+      {% if trips|length > 1 or not video.trip and trips or video.trip and video.saved_by_id == request.user.pk %}
+      <form method="post" action="{% url 'manage:video_move' video.pk %}" class="n-row">
+        {% csrf_token %}
+        <label class="visually-hidden" for="v-move">Move to</label>
+        <select id="v-move" name="trip" class="input input--inline">
+          {% for t in trips %}{% if t.pk != video.trip_id %}<option value="{{ t.pk }}">{{ t.title }}</option>{% endif %}{% endfor %}
+          {% if video.trip and video.saved_by_id == request.user.pk %}<option value="inbox">Back to your inbox</option>{% endif %}
+        </select>
+        <button type="submit" class="btn">Move</button>
+      </form>
+      {% elif not trips %}<p class="n-dim small">Start a trip to move it into one.</p>{% endif %}
+      <form method="post" action="{% url 'manage:video_delete' video.pk %}" data-confirm="Remove this video{% if video.trip %} for everyone planning {{ video.trip.title }}{% endif %}?">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--danger btn--small">Remove the video</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block manage_scripts %}<script src="{% static 'js/inspiration.js' %}"></script>{% endblock %}

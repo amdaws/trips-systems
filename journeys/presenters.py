@@ -485,7 +485,12 @@ def map_data(trip, private=False, full=False):
             ),
             "days": [(stop["first"] - trip.start_date).days + 1 + i for i in range(stop["nights"])],
         })
-    return {"legs": legs, "stops": stop_list, "stays": pins, "lines": transit.map_lines(timetable_networks(trip, full))}
+    found = {}
+    if private:   # the places in the trip's saved videos (Inspiration): its planners' map only
+        from .videos import map_pins
+
+        found["videos"] = map_pins(trip)
+    return {"legs": legs, "stops": stop_list, "stays": pins, "lines": transit.map_lines(timetable_networks(trip, full)), **found}
 
 
 def timetable_networks(trip, full=True):

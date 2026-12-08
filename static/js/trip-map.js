@@ -364,6 +364,21 @@
       });
     }
 
+    // The places in the trip's saved videos (Inspiration; the planner's own map only): a play mark each, kept out of the
+    // route's extent, with the video a click away.
+    var videoLayer = null;
+    if (data.videos && data.videos.length) {
+      videoLayer = L.layerGroup();
+      data.videos.forEach(function (pin) {
+        var icon = L.divIcon({ className: "", html: '<div class="video-marker"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+        videoLayer.addLayer(L.marker([pin.lat, pin.lon], { icon: icon, title: pin.name, riseOnHover: true }).bindPopup(
+          "<strong>" + esc(pin.name) + "</strong>" + (pin.why ? "<br>" + esc(pin.why) : "") +
+          '<br><a href="' + esc(pin.url) + '">' + esc(pin.platform) + " video: " + esc(pin.video) + "</a>"
+        ));
+      });
+      videoLayer.addTo(map);
+    }
+
     // City train, metro, tram and ferry lines, under everything else (not part of the route's extent).
     var cityLines = null;
     if (data.lines && data.lines.length) {
@@ -382,6 +397,7 @@
     if (hotelLayer) hotelLayer.addTo(map);
     var overlays = Object.assign({}, groups, { "Overnight stops": stopLayer });
     if (hotelLayer) overlays["Stays and metro routes"] = hotelLayer;
+    if (videoLayer) overlays["Places from saved videos"] = videoLayer;
     if (cityLines) overlays["City trains, trams and ferries"] = cityLines;
     overlays["Railway network"] = railways;
     L.control.layers(null, overlays, { collapsed: true, position: "topright" }).addTo(map);

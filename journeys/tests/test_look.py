@@ -29,9 +29,10 @@ class LooksTests(TestCase):
         t = self.trip.pk
         self.day = self.trip.days.order_by("date").first().date.isoformat()
         leg, stay, item = self.trip.legs.first(), self.trip.stays.first(), self.trip.days.order_by("date").first().items.first()
-        self.planner_pages = [reverse("manage:dashboard"), reverse("manage:trip_create"), reverse("manage:imports"), reverse("manage:capture")] + [
+        self.planner_pages = [reverse("manage:dashboard"), reverse("manage:trip_create"), reverse("manage:imports"), reverse("manage:capture"),
+                              reverse("manage:inspiration"), reverse("manage:video_save")] + [
             reverse(f"manage:{name}", args=[t]) for name in ("trip", "trip_settings", "activities", "item_create", "legs", "leg_create", "stays", "stay_create",
-                                                              "budget", "budget_create", "taxi_cards", "guides")
+                                                              "budget", "budget_create", "taxi_cards", "guides", "trip_videos")
         ] + [reverse("manage:day", args=[t, self.day]), reverse("manage:leg_edit", args=[t, leg.pk]), reverse("manage:stay_edit", args=[t, stay.pk]),
              reverse("manage:item_edit", args=[t, item.pk])]
         self.public_pages = [reverse("core:home"), reverse("core:journey"), reverse("core:legals"), reverse("core:changelog"),
@@ -65,7 +66,7 @@ class LooksTests(TestCase):
         self.assertIn('data-look="new"', self.get(reverse("manage:dashboard")).content.decode())
 
     def test_every_section_of_a_trip_is_along_the_top(self):
-        names = ["Itinerary", "Activities", "Transport", "Stays", "Guides", "Budget", "Settings"]
+        names = ["Itinerary", "Activities", "Inspiration", "Transport", "Stays", "Guides", "Budget", "Settings"]
         for url in [u for u in self.planner_pages if f"/trips/{self.trip.pk}/" in u]:
             with self.subTest(url):
                 page = self.get(url).content.decode()

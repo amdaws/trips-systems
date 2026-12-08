@@ -13,6 +13,7 @@
     {% with t=tab %}
     <li><a href="{% url 'manage:trip' trip.pk %}"{% if t == 'overview' %} aria-current="page"{% endif %}><i class="n-i n-i--route" aria-hidden="true"></i>Itinerary</a></li>
     <li><a href="{% url 'manage:activities' trip.pk %}"{% if t == 'activities' %} aria-current="page"{% endif %}><i class="n-i n-i--pin" aria-hidden="true"></i>Activities</a></li>
+    <li><a href="{% url 'manage:trip_videos' trip.pk %}"{% if t == 'inspiration' %} aria-current="page"{% endif %}><i class="n-i n-i--spark" aria-hidden="true"></i>Inspiration</a></li>
     <li><a href="{% url 'manage:legs' trip.pk %}"{% if t == 'transport' %} aria-current="page"{% endif %}><i class="n-i n-i--plane" aria-hidden="true"></i>Transport</a></li>
     <li><a href="{% url 'manage:stays' trip.pk %}"{% if t == 'stays' %} aria-current="page"{% endif %}><i class="n-i n-i--bed" aria-hidden="true"></i>Stays</a></li>
     <li><a href="{% url 'manage:guides' trip.pk %}"{% if t == 'guides' %} aria-current="page"{% endif %}><i class="n-i n-i--book" aria-hidden="true"></i>Guides</a></li>

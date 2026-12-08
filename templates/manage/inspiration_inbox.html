@@ -1,0 +1,39 @@
+{% extends "manage/base.html" %}
+{% load static %}
+{% comment %} The inspiration inbox: videos saved without a trip (only their saver sees them), each with Move to a trip, and
+   how to set up the iPhone's Share button (journeys/video_views.inbox). {% endcomment %}
+
+{% block page_title %}Inspiration inbox{% endblock %}
+
+{% block manage_content %}
+<header class="n-hero">
+  <div>
+    <p class="n-label">Inspiration</p>
+    <h1 class="n-hero__title">Your inbox</h1>
+    <p class="n-dim">Videos saved without a trip wait here, seen only by you, until you move them into one.</p>
+  </div>
+  <div class="n-actions">
+    <a class="btn btn--subtle" href="{% url 'manage:dashboard' %}"><i class="n-i n-i--back" aria-hidden="true"></i>Your trips</a>
+  </div>
+</header>
+
+{% include "manage/_inspiration_paste.html" with trip=None %}
+
+{% if videos %}
+<h2 class="n-rule" style="margin-block: 1.75rem 1rem"><span>Waiting for a trip</span><span class="n-mono">{{ videos|length }}</span></h2>
+<ul class="n-vgrid" role="list">
+  {% for video in videos %}{% include "manage/_video_card.html" with move=True %}{% endfor %}
+</ul>
+{% if not trips %}<p class="n-dim small">Start a trip to move them into it.</p>{% endif %}
+{% else %}
+<div class="n-empty" style="margin-block: 1.75rem" data-light>
+  <i class="n-i n-i--spark" aria-hidden="true"></i>
+  <h2>Nothing waiting</h2>
+  <p class="n-dim">Videos you save without choosing a trip land here. Ones saved to a trip are in that trip's Inspiration.</p>
+</div>
+{% endif %}
+
+<div style="margin-block-start: 2rem">{% include "manage/_inspiration_setup.html" %}</div>
+{% endblock %}
+
+{% block manage_scripts %}<script src="{% static 'js/inspiration.js' %}"></script>{% endblock %}

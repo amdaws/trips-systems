@@ -66,6 +66,7 @@
         <label for="pick-{{ item.pk }}" class="n-act__title">{{ item.title }}</label>
         {% if item.place %}<p class="small n-dim"><i class="n-i n-i--pin" aria-hidden="true"></i> {{ item.place.name }}{% if item.place.name_local %} <span class="local">{{ item.place.name_local }}</span>{% endif %}{% if item.address %} · {{ item.address }}{% endif %}</p>{% elif item.address %}<p class="small n-dim"><i class="n-i n-i--pin" aria-hidden="true"></i> {{ item.address }}</p>{% else %}<p class="small n-dim">No location yet: edit it and add a place or a map link to get directions.</p>{% endif %}
         {% with links=item.link_list %}{% if links %}<p class="entry__links small">{% for link in links %}<a href="{{ link.url }}" target="_blank" rel="noopener nofollow">{{ link.label }}</a>{% endfor %}</p>{% endif %}{% endwith %}
+        {% for video in item.videos.all %}<p class="small"><a class="n-vlink" href="{{ video.get_absolute_url }}"><i class="n-i n-i--play" aria-hidden="true"></i>From a {{ video.get_platform_display }} video</a></p>{% endfor %}
         {% include "journeys/_directions.html" with private=True %}
       </div>
       <div class="n-act__state">

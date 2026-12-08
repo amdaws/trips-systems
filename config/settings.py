@@ -262,6 +262,10 @@ CONTENT_SECURITY_POLICY = {
     "connect-src": [CSP.SELF, "https://tiles.openfreemap.org", *ANALYTICS["connect"]],
     "worker-src": [CSP.SELF, "blob:"],
     "child-src": [CSP.SELF, "blob:"],
+    # Saved videos (Inspiration, journeys/videos.py) play in their platform's own player, in a frame, once someone presses
+    # play. Facebook sends a phone on to m.facebook.com.
+    "frame-src": [CSP.SELF, "https://www.tiktok.com", "https://www.instagram.com", "https://www.facebook.com",
+                  "https://m.facebook.com", "https://www.youtube-nocookie.com"],
     "font-src": [CSP.SELF],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],

@@ -1,0 +1,48 @@
+{% extends "manage/base.html" %}
+{% load static %}
+{% comment %} A trip's Inspiration: the videos its planners saved, as cards, by votes or newest, filtered by a tag
+   (journeys/video_views.trip_videos). {% endcomment %}
+
+{% block page_title %}Inspiration · {{ trip.title }}{% endblock %}
+
+{% block manage_content %}
+<header class="n-hero">
+  <div>
+    <p class="n-label">Inspiration</p>
+    <h1 class="n-hero__title">Videos to plan around</h1>
+  </div>
+  <div class="n-actions">
+    <a class="btn" href="{% url 'manage:inspiration' %}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Your inbox{% if inbox_count %} <span class="n-count">{{ inbox_count }}</span>{% endif %}</a>
+  </div>
+</header>
+
+<details class="n-notes">
+  <summary>How Inspiration works</summary>
+  <p>Save videos from TikTok, Instagram, Facebook or YouTube that give you ideas for this trip. Everyone planning it sees them, and each of you can vote Must do, Maybe or Skip: the most wanted come first. Claude can read a video's caption and find the places it shows; they're pinned on the trip's map (Itinerary, under Places from saved videos), and any of them becomes an activity in one step. The videos play in their app's own player, and never on the trip's public pages. Saved without a trip, a video waits in your inbox, which only you see.</p>
+</details>
+
+{% include "manage/_inspiration_paste.html" %}
+
+{% if total %}
+<div class="n-insp__bar">
+  <ul class="n-filter" role="list" aria-label="Show">
+    <li><a href="?sort={{ sort }}"{% if not tag %} aria-current="true"{% endif %}>All · {{ total }}</a></li>
+    {% for t in tags %}<li><a href="?tag={{ t|urlencode }}&amp;sort={{ sort }}"{% if t == tag %} aria-current="true"{% endif %}>{{ t }}</a></li>{% endfor %}
+  </ul>
+  <ul class="n-filter" role="list" aria-label="Order">
+    {% for key, label in sorts.items %}<li><a href="?sort={{ key }}{% if tag %}&amp;tag={{ tag|urlencode }}{% endif %}"{% if key == sort %} aria-current="true"{% endif %}>{{ label }}</a></li>{% endfor %}
+  </ul>
+</div>
+<ul class="n-vgrid" role="list">
+  {% for video in videos %}{% include "manage/_video_card.html" %}{% empty %}<li class="n-dim">No videos tagged {{ tag }}.</li>{% endfor %}
+</ul>
+{% else %}
+<div class="n-empty" data-light>
+  <i class="n-i n-i--spark" aria-hidden="true"></i>
+  <h2>No videos yet</h2>
+  <p class="n-dim">Paste a video's link above, or share it from the app on your iPhone with the Save to Trip Planner shortcut (<a href="{% url 'manage:inspiration' %}#iphone">set it up</a>).{% if inbox_count %} You have {{ inbox_count }} waiting in <a href="{% url 'manage:inspiration' %}">your inbox</a>.{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block manage_scripts %}<script src="{% static 'js/inspiration.js' %}"></script>{% endblock %}

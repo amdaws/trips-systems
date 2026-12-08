@@ -8,6 +8,7 @@
   <a class="btn btn--small" href="{{ back }}">← Back</a>
 </div>
 {% if plan %}{% include "manage/_plan_origin.html" %}{% endif %}
+{% if from_video or item_videos %}{% include "manage/_from_video.html" %}{% endif %}
 
 {% if quick_entry %}
 <div class="card card--flat stack" style="--stack: var(--space-2xs)">
@@ -60,6 +61,7 @@
     {% for field in form %}{% include "manage/_field.html" %}{% endfor %}
   </div>
   <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+  {% if from_video %}<input type="hidden" name="video" value="{{ from_video.pk }}">{% endif %}
   <div class="toolbar">
     <div class="btn-row">
       <button class="btn btn--primary" type="submit">Save</button>

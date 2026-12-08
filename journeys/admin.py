@@ -14,6 +14,8 @@ from .models import (
     Stay,
     Traveller,
     Trip,
+    Video,
+    VideoVote,
 )
 
 
@@ -73,3 +75,13 @@ class BudgetItemAdmin(admin.ModelAdmin):
 
 
 admin.site.register([ChecklistItem, Document, ExchangeRate])
+
+
+@admin.register(Video)
+class VideoAdmin(admin.ModelAdmin):
+    list_display = ("heading", "platform", "trip", "saved_by", "created_at")
+    list_filter = ("platform",)
+    raw_id_fields = ("place", "item")
+
+
+admin.site.register(VideoVote)

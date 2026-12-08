@@ -13,6 +13,7 @@
   <div class="n-actions">
     <a class="btn btn--subtle" href="{% url 'core:changelog' %}">What's new</a>
     <a class="btn" href="{% url 'manage:imports' %}"><i class="n-i n-i--inbox" aria-hidden="true"></i>Bookings inbox{% if inbox_count %} <span class="n-count">{{ inbox_count }}</span>{% endif %}</a>
+    <a class="btn" href="{% url 'manage:inspiration' %}"><i class="n-i n-i--spark" aria-hidden="true"></i>Inspiration inbox{% if video_inbox_count %} <span class="n-count">{{ video_inbox_count }}</span>{% endif %}</a>
     <a class="btn btn--primary" href="{% url 'manage:trip_create' %}"><i class="n-i n-i--plus" aria-hidden="true"></i>New trip</a>
   </div>
 </header>

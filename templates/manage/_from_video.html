@@ -1,0 +1,9 @@
+{# On the activity form: the saved video it's being made from (Inspiration), or the videos it was made from. #}
+<aside class="n-from-video" aria-label="From a saved video">
+  <i class="n-i n-i--play" aria-hidden="true"></i>
+  {% if from_video %}
+  <p>Making an activity from <a href="{{ from_video.get_absolute_url }}">{{ from_video.heading }}</a> <span class="n-dim">({{ from_video.get_platform_display }})</span>. Pick its day; once it's saved, the video links to it.</p>
+  {% else %}
+  <p>Made from {% for video in item_videos %}<a href="{{ video.get_absolute_url }}">{{ video.heading }}</a> <span class="n-dim">({{ video.get_platform_display }})</span>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+</aside>

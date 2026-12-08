@@ -1,0 +1,62 @@
+{% extends "manage/base.html" %}
+{% load static %}
+{% comment %} Save a video: where the iPhone's Save to Trip Planner shortcut lands, with the shared link. Pick the inbox or a
+   trip (the last one chosen is ready), add a note and tags, and Save (journeys/video_views.save). {% endcomment %}
+
+{% block page_title %}Save a video{% endblock %}
+
+{% block manage_content %}
+<header class="n-hero">
+  <div>
+    <p class="n-label">Inspiration</p>
+    <h1 class="n-hero__title">Save a video</h1>
+  </div>
+</header>
+
+{% if url %}
+<form method="post" class="n-save" style="margin-block-start: 1.5rem">
+  {% csrf_token %}
+  <input type="hidden" name="u" value="{{ text }}">
+  <p class="n-save__link">{% if link %}<span class="n-plat n-plat--{{ link.platform }}">{{ platform }}</span>{% endif %}<span>{{ url|truncatechars:90 }}</span></p>
+
+  <fieldset class="stack" style="--stack: 0.6rem; border: 0; padding: 0; margin: 0">
+    <legend class="n-label">Save it to</legend>
+    <div class="n-where">
+      <label><input type="radio" name="trip" value="inbox"{% if chosen == "inbox" %} checked{% endif %}><strong>Your inbox</strong><span>Choose a trip later</span></label>
+      {% for t in trips %}
+      <label><input type="radio" name="trip" value="{{ t.pk }}"{% if chosen == t.pk|stringformat:"s" %} checked{% endif %}><strong>{{ t.title }}</strong><span>{{ t.start_date|date:"j M" }} – {{ t.end_date|date:"j M Y" }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <div class="field">
+    <label for="save-note">Note <span class="muted">(optional)</span></label>
+    <textarea id="save-note" name="note" rows="2" placeholder="Why it caught your eye, or the place's name"></textarea>
+  </div>
+  <div class="field">
+    <label for="save-tags">Tags <span class="muted">(optional)</span></label>
+    <input id="save-tags" name="tags" autocomplete="off" autocapitalize="off" placeholder="food, view" data-tags>
+    <div class="n-tags">{% for t in tag_choices %}<button type="button" class="n-tag" data-tag="{{ t }}">+ {{ t }}</button>{% endfor %}</div>
+  </div>
+  <div class="n-row">
+    <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Save</button>
+    <a class="btn btn--subtle" href="{% url 'manage:inspiration' %}">Cancel</a>
+  </div>
+</form>
+{% else %}
+<div style="margin-block-start: 1.5rem">
+<form method="get" class="n-panel n-paste" data-light>
+  <label for="paste-link" class="n-label">The video's link</label>
+  <div class="n-paste__row">
+    <input id="paste-link" name="u" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required
+           placeholder="Paste a TikTok, Instagram, Facebook or YouTube link" value="{{ text }}">
+    <button type="button" class="btn" data-paste-button hidden>Paste</button>
+    <button type="submit" class="btn btn--primary">Next</button>
+  </div>
+  <p class="hint">{% if text %}There's no link in what was shared. {% endif %}In the app, press Share, then Copy link, and paste it here.</p>
+</form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block manage_scripts %}<script src="{% static 'js/inspiration.js' %}"></script>{% endblock %}

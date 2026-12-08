@@ -29,7 +29,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core import hub
 
-from . import activity_import, booking_costs, updates, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
+from . import activity_import, booking_costs, updates, videos, day_moves, booking_import, changes, claude_read, guides, link_details, to_book, china_coords, flights, geocode, leg_import, metro, money, nights, presenters, routing, site_links, stay_import, transit
 from .forms import (
     BookingImportForm,
     ConfirmationForm,
@@ -44,7 +44,7 @@ from .forms import (
     TravellerFormSet,
     TripForm,
 )
-from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, CoOrganiser, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, normalise, person_name
+from .models import AddedFrom, Airline, BookingImport, BookingStatus, BudgetItem, CoOrganiser, Day, Document, ExchangeRate, Item, Leg, Place, PlaceGuide, Stay, Trip, Video, normalise, person_name
 from .search import MODE_KINDS, find_places, match_airport, match_station, parse_leg, place_json
 
 def _may_plan(user):
@@ -237,7 +237,8 @@ def dashboard(request):
     for trip in trips:   # who else plans each one, by name
         trip.planning_with = [person_name(u) for u in trip.planners() if u.pk != request.user.pk]
     inbox_count = _imports(request.user).filter(status=BookingImport.Status.NEW).count()
-    return render(request, "manage/dashboard.html", {"trips": trips, "today": today, "inbox_count": inbox_count})
+    return render(request, "manage/dashboard.html", {"trips": trips, "today": today, "inbox_count": inbox_count,
+                                                     "video_inbox_count": videos.inbox(request.user).count()})
 
 
 def _planning_with(request, trip=None):
@@ -554,6 +555,13 @@ def item_form(request, pk, item_pk=None):
     initial = {}  # a new activity starts as Planned, so its cost is an estimate
     if not item and request.GET.get("date"):
         initial["day"] = trip.days.filter(date=_parse_day(request.GET["date"])).first()
+    # Make it an activity, from a saved video (Inspiration): the place Claude found in it, and the video's link.
+    from_video, video_pk = None, request.POST.get("video") or request.GET.get("video") or ""
+    if not item and video_pk.isdigit():
+        from_video = Video.objects.filter(pk=video_pk, trip=trip).first()
+        if from_video and request.method != "POST":
+            index = request.GET.get("place", "")
+            initial.update(videos.activity_initial(from_video, int(index) if index.isdigit() else None))
     form = ItemForm(request.POST or None, instance=item, initial=initial, trip=trip)
     if request.method == "POST" and form.is_valid():
         created = item is None
@@ -561,12 +569,17 @@ def item_form(request, pk, item_pk=None):
         item.directions = {"pending": True}  # the background job works out how to get there
         item.save()
         _record_booking_cost(request, form, item, created)
+        if from_video:
+            from_video.item = item
+            from_video.place = from_video.place or item.place
+            from_video.save(update_fields=["item", "place", "updated_at"])
         messages.success(request, f"Saved '{item.title}'.")
         return redirect(_next_url(request, reverse("manage:day", args=[trip.pk, item.day.date.isoformat()])))
     back = _next_url(request, reverse("manage:day", args=[trip.pk, (item.day.date if item else initial.get("day").date if initial.get("day") else trip.start_date).isoformat()]))
     delete_url = reverse("manage:item_delete", args=[trip.pk, item.pk]) if item else None
     return _form_page(request, trip, "activities", form, "Edit activity" if item else "Add an activity", back, delete_url,
-                      extra={"activity_import": True, "creating": item is None, **_plan_extra(item)})
+                      extra={"activity_import": True, "creating": item is None, "from_video": from_video,
+                             "item_videos": list(item.videos.all()) if item else [], **_plan_extra(item)})
 
 
 @staff_required
@@ -585,7 +598,7 @@ def item_delete(request, pk, item_pk):
 def activities(request, pk):
     """Every sight and activity in the trip, by day, with how to get there from that night's hotel."""
     trip = _trip(request, pk)
-    items = metro.for_activities(trip, Item.objects.filter(day__trip=trip).select_related("day", "place").prefetch_related("budget_items")
+    items = metro.for_activities(trip, Item.objects.filter(day__trip=trip).select_related("day", "place").prefetch_related("budget_items", "videos")
                                  .order_by("day__date", "order", "start_time", "id"))
     night_names = nights.night_names(trip)  # each night's city, from the stays
     travellers = trip.travellers.count()

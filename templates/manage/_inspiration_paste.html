@@ -1,0 +1,13 @@
+{# Add a video by its link: into `trip`, or the inbox without one (journeys/video_views.save). #}
+<form method="post" action="{% url 'manage:video_save' %}" class="n-panel n-paste" data-light>
+  {% csrf_token %}
+  <label for="paste-link" class="n-label">Add a video</label>
+  <div class="n-paste__row">
+    <input id="paste-link" name="u" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required
+           placeholder="Paste a TikTok, Instagram, Facebook or YouTube link">
+    <button type="button" class="btn" data-paste-button hidden>Paste</button>
+    <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Save</button>
+  </div>
+  <input type="hidden" name="trip" value="{% if trip %}{{ trip.pk }}{% else %}inbox{% endif %}">
+  <p class="hint">In the app, press Share, then Copy link. On an iPhone, the Share button can save it straight here: <a href="{% url 'manage:inspiration' %}#iphone">set that up once</a>.</p>
+</form>

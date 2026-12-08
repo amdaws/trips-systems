@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import manage_views as v
+from . import video_views as vv
 
 app_name = "manage"
 
@@ -30,6 +31,16 @@ urlpatterns = [
     path("trips/<int:pk>/activities/<int:item_pk>/delete/", v.item_delete, name="item_delete"),
     path("trips/<int:pk>/activities/<int:item_pk>/toggle/", v.item_toggle, name="item_toggle"),
     path("trips/<int:pk>/activities/<int:item_pk>/all-day/", v.item_all_day, name="item_all_day"),
+    path("trips/<int:pk>/inspiration/", vv.trip_videos, name="trip_videos"),
+    path("inspiration/", vv.inbox, name="inspiration"),
+    path("inspiration/save/", vv.save, name="video_save"),
+    path("inspiration/<int:video_pk>/", vv.video, name="video"),
+    path("inspiration/<int:video_pk>/still/", vv.video_still, name="video_still"),
+    path("inspiration/<int:video_pk>/vote/", vv.video_vote, name="video_vote"),
+    path("inspiration/<int:video_pk>/edit/", vv.video_edit, name="video_edit"),
+    path("inspiration/<int:video_pk>/move/", vv.video_move, name="video_move"),
+    path("inspiration/<int:video_pk>/places/", vv.video_places, name="video_places"),
+    path("inspiration/<int:video_pk>/delete/", vv.video_delete, name="video_delete"),
     path("trips/<int:pk>/transport/", v.legs, name="legs"),
     path("trips/<int:pk>/transport/new/", v.leg_form, name="leg_create"),
     path("trips/<int:pk>/transport/read-page/", v.api_leg_extract, name="api_leg_extract"),

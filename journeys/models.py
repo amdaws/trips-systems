@@ -3,6 +3,7 @@ import secrets
 import unicodedata
 import uuid
 from datetime import datetime, time
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -1132,6 +1133,93 @@ class PlaceGuide(models.Model):
     @property
     def is_empty(self):
         return not any((self.lede, self.facts, self.history, self.decade, self.wonders))
+
+
+def video_still_path(instance, filename):
+    return f"inspiration/{uuid.uuid4().hex}{Path(filename).suffix.lower()[:5] or '.jpg'}"
+
+
+class Video(models.Model):
+    """Inspiration: a video from TikTok, Instagram, Facebook or YouTube (or another page) saved for a trip, or waiting in
+    the inbox of whoever saved it (no trip) until it's moved into one (journeys/videos.py). Kept as its link, with what the
+    platform said about it and a still; the platform's own player shows it. In a trip, everyone planning it sees it."""
+
+    class Platform(models.TextChoices):
+        TIKTOK = "tiktok", "TikTok"
+        INSTAGRAM = "instagram", "Instagram"
+        FACEBOOK = "facebook", "Facebook"
+        YOUTUBE = "youtube", "YouTube"
+        WEB = "web", "Web page"
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, null=True, blank=True, related_name="videos",
+                             help_text="Empty: in the inbox of whoever saved it.")
+    saved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    platform = models.CharField(max_length=12, choices=Platform.choices, default=Platform.WEB)
+    url = models.URLField("link", max_length=600)
+    video_id = models.CharField(max_length=100, blank=True)
+    embed_url = models.URLField("player", max_length=800, blank=True, help_text="The platform's own player, shown in a frame.")
+    tall = models.BooleanField(default=True, help_text="Upright (9:16, as TikTok and Reels are) rather than widescreen.")
+    title = models.TextField("caption", blank=True, help_text="Its caption or title, as the platform gave it.")
+    author = models.CharField(max_length=200, blank=True)
+    author_url = models.URLField(max_length=600, blank=True)
+    still = models.FileField(upload_to=video_still_path, blank=True)
+    note = models.TextField(blank=True)
+    tags = models.CharField(max_length=300, blank=True, help_text="Separated by commas.")
+    # What Claude found in its caption (journeys/videos.py find_places): [{name, name_local, kind, city, country, address,
+    # why, place}], place being the pinned Place's id (or None when the map couldn't find it).
+    places = models.JSONField(default=list, blank=True)
+    summary = models.CharField(max_length=300, blank=True, help_text="What it's about, in a sentence (Claude).")
+    place = models.ForeignKey(Place, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    item = models.ForeignKey("Item", on_delete=models.SET_NULL, null=True, blank=True, related_name="videos",
+                             verbose_name="activity", help_text="The activity made from it.")
+    places_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.heading
+
+    @property
+    def heading(self):
+        """A short name for it: the first line of its caption, else who posted it, else its platform."""
+        first = next((line.strip() for line in (self.title or "").splitlines() if line.strip()), "")
+        if first:
+            return first if len(first) <= 90 else first[:88].rstrip() + "…"
+        if self.platform == self.Platform.WEB:
+            from urllib.parse import urlsplit
+
+            return f"A page on {(urlsplit(self.url).hostname or 'the web').removeprefix('www.')}"
+        return f"{self.get_platform_display()} video" + (f" by {self.author}" if self.author else "")
+
+    @property
+    def tag_list(self):
+        return [tag for tag in (t.strip() for t in (self.tags or "").split(",")) if tag]
+
+    def get_absolute_url(self):
+        return reverse("manage:video", args=[self.pk])
+
+
+class VideoVote(models.Model):
+    """One planner's say on a saved video."""
+
+    class Choice(models.TextChoices):
+        MUST = "must", "Must do"
+        MAYBE = "maybe", "Maybe"
+        SKIP = "skip", "Skip"
+
+    video = models.ForeignKey(Video, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    choice = models.CharField(max_length=5, choices=Choice.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["video", "user"], name="one_vote_per_video")]
+
+    def __str__(self):
+        return f"{self.get_choice_display()} on {self.video_id}"
 
 
 class TripChange(models.Model):

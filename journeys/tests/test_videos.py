@@ -249,11 +249,13 @@ class InspirationTests(TestCase):
         listing = reverse("manage:trip_videos", args=[self.trip.pk])
         add = reverse("manage:video_note_add", args=[video.pk])
         back = f"{listing}#notes-{video.pk}"
-        # Under its card: the notes, who wrote each, and a box to add one, which comes back to the card.
+        # Under its card: just the notes (no count, date or name), and a box to add one, which comes back to the card.
         page = self.client.get(listing, {"sort": "new"}, headers=who(2))
         self.assertContains(page, f'id="notes-{video.pk}"')
         self.assertContains(page, "Matcha at Ippodo")
-        self.assertContains(page, "Ann · ")
+        self.assertContains(page, '<p class="n-vnotes__head">What\'s in it</p>')
+        self.assertNotContains(page, "Ann · ")
+        self.assertNotContains(page, 'class="n-vnote__by"', msg_prefix="none of Ben's own yet: no remove, no name")
         self.assertContains(page, f'action="{add}"')
         self.assertContains(page, f'name="next" value="{listing}?sort=new#notes-{video.pk}"')
         response = self.client.post(add, {"text": "  The view at 0:40 is Kiyomizu-dera  ", "next": back}, headers=who(2))
@@ -264,8 +266,8 @@ class InspirationTests(TestCase):
         self.assertTemplateUsed(reply, "manage/_video_notes.html")
         self.assertNotContains(reply, "<html")
         self.assertContains(reply, f'name="next" value="{back}"')
-        self.assertContains(reply, "You · ")
-        self.assertContains(reply, "Ben · ")
+        self.assertNotContains(reply, "You · ")
+        self.assertNotContains(reply, "Ben · ")
         self.assertEqual(texts(video), ["Matcha at Ippodo", "The view at 0:40 is Kiyomizu-dera", "Closes at 5"])
         self.client.post(add, {"text": "   "}, headers=who(1))
         self.client.post(add, {"text": "Closes at 5"}, headers=who(1))
@@ -285,6 +287,7 @@ class InspirationTests(TestCase):
         # On its own page too; Claude reads them when it finds the places, and an activity made from it starts with them.
         own = self.client.get(video.get_absolute_url(), headers=who(1))
         self.assertContains(own, "<span>What's in it</span>")
+        self.assertContains(own, "You · ", msg_prefix="on its page, who wrote each and when")
         self.assertContains(own, 'name="page" value="1"')
         reply = self.client.post(add, {"text": "Go early", "page": "1"}, headers={**who(1), "X-Requested-With": "fetch"})
         self.assertContains(reply, 'name="page" value="1"')

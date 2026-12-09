@@ -1,17 +1,19 @@
 {% comment %} A video's notes on what's in it (a place, a dish, the moment to look for): under its card, and on its page
-   (`page`). Each says who wrote it, and its writer can remove it. inspiration.js adds and removes them without leaving
-   the page, so a playing video keeps playing; without scripts the forms come back to `next` (this page, at these notes).
+   (`page`). Under a card, just the notes (Aaron, 9 Dec 2026: no count, date or name there); on its page, each says who
+   wrote it and when. Its writer can remove it. inspiration.js adds and removes them without leaving the page, so a
+   playing video keeps playing; without scripts the forms come back to `next` (this page, at these notes).
 {% endcomment %}
 {% with back=next|default:request.get_full_path %}
 <div class="n-vnotes{% if page %} n-vnotes--page{% endif %}" id="notes-{{ video.pk }}" data-notes>
-  {% if not page %}<p class="n-vnotes__head">What's in it{% if video.note_list %}<span class="n-mono">{{ video.note_list|length }}</span>{% endif %}</p>{% endif %}
+  {% if not page %}<p class="n-vnotes__head">What's in it</p>{% endif %}
   {% if video.note_list %}
   <ul class="n-vnotes__list" role="list">
     {% for note in video.note_list %}
     <li class="n-vnote">
       <p class="n-vnote__text">{{ note.text }}</p>
+      {% if page or note.mine %}
       <div class="n-vnote__by">
-        <span>{{ note.by }}{% if note.by %} · {% endif %}<span class="n-mono">{{ note.created_at|date:"j M" }}</span></span>
+        {% if page %}<span>{{ note.by }}{% if note.by %} · {% endif %}<span class="n-mono">{{ note.created_at|date:"j M" }}</span></span>{% endif %}
         {% if note.mine %}
         <form method="post" action="{% url 'manage:video_note_delete' video.pk note.pk %}">
           {% csrf_token %}
@@ -20,6 +22,7 @@
         </form>
         {% endif %}
       </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

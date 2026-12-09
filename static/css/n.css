@@ -1372,6 +1372,11 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .n-vcard__still img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .n-vcard__still::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55)); pointer-events: none; }
 .n-vcard__none { padding: 1rem; color: var(--ink-3); font: 200 1.4rem/1.1 var(--font); text-align: center; }
+.n-cover { position: absolute; inset-inline: 0; inset-block-start: 50%; inline-size: 100%; block-size: auto; aspect-ratio: 9 / 16; border: 0; background: transparent; transform: translateY(-50%); pointer-events: none; }   /* TikTok's paused player: its cover, filling the card; a press goes to the card's own link */
+.n-player .n-cover { inset: 0; block-size: 100%; aspect-ratio: auto; transform: none; background: #000; }
+.n-pic { gap: 0.4rem; }
+.n-pic form { margin: 0; }
+.n-pic__file { max-inline-size: 15rem; font-size: 0.8rem; }
 .n-vcard .n-plat { position: absolute; z-index: 1; inset-block-start: 0.6rem; inset-inline-start: 0.6rem; }
 .n-vcard__play { position: absolute; z-index: 1; display: grid; place-items: center; inline-size: 2.8rem; block-size: 2.8rem; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 50%; background: rgb(10 10 12 / 0.45); color: #fff; font-size: 1.1rem; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 0 22px -2px rgb(255 59 78 / 0.7); }
 .n-vcard__score { position: absolute; z-index: 1; inset-block-start: 0.6rem; inset-inline-end: 0.6rem; display: inline-flex; gap: 0.3rem; align-items: center; padding: 0.2rem 0.5rem; border-radius: 999px; background: var(--glass-2); color: var(--ink); font: 0.72rem var(--mono); }

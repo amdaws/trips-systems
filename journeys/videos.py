@@ -356,6 +356,39 @@ def add_note(video, user, text):
     return VideoNote.objects.create(video=video, user=user, text=text)
 
 
+MAX_PICTURE = 10_000_000
+PICTURE_SIGNS = ((b"\xff\xd8\xff", ".jpg"), (b"\x89PNG\r\n\x1a\n", ".png"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"))
+
+
+class PictureError(Exception):
+    """A chosen picture the planner can't keep; the message says why, for the person who chose it."""
+
+
+def take_picture(video, upload):
+    """Keep a picture someone chose (a screenshot of the video, say) as the video's still, in place of any other. Only a
+    JPEG, PNG, WebP or GIF, as its first bytes show, of at most 10 MB. PictureError otherwise."""
+    if not upload:
+        raise PictureError("Choose a picture first.")
+    if upload.size > MAX_PICTURE:
+        raise PictureError("That picture is too big (10 MB at most). A screenshot is plenty.")
+    data = upload.read()
+    ext = next((ext for sign, ext in PICTURE_SIGNS if data.startswith(sign)), "")
+    if not ext and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        ext = ".webp"
+    if not ext:
+        raise PictureError("That isn't a picture the planner can show: choose a JPEG or PNG, such as a screenshot.")
+    if video.still:
+        video.still.delete(save=False)
+    video.still.save(f"still{ext}", ContentFile(data), save=False)
+    video.save(update_fields=["still", "updated_at"])
+
+
+def drop_picture(video):
+    if video.still:
+        video.still.delete(save=False)
+        video.save(update_fields=["still", "updated_at"])
+
+
 def _https(url):
     return url if str(url or "").startswith("https://") else ""
 

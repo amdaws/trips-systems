@@ -14,7 +14,7 @@
 
 <div class="n-video{% if not video.tall %} n-video--wide{% endif %}">
   <div class="n-player" data-player{% if video.embed_url %} data-src="{{ video.embed_url }}"{% endif %} data-title="{{ video.heading }}">
-    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="">{% endif %}
+    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="">{% elif video.cover_url %}<iframe class="n-cover" src="{{ video.cover_url }}" title="TikTok's preview" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin" data-cover></iframe>{% endif %}
     {% if video.embed_url %}
     <a class="n-player__go" href="{{ video.url }}" target="_blank" rel="noopener" data-play><i class="n-i" aria-hidden="true"></i>Play</a>
     {% else %}
@@ -29,10 +29,25 @@
       <p class="n-video__by">{% if video.author %}By {% if video.author_url %}<a href="{{ video.author_url }}" target="_blank" rel="noopener nofollow">{{ video.author }}</a>{% else %}{{ video.author }}{% endif %} · {% endif %}Saved by {{ video.saved_name|default:"someone" }} on <span class="n-mono">{{ video.created_at|date:"j M Y" }}</span></p>
       {% if video.summary %}<p class="n-dim">{{ video.summary }}</p>{% endif %}
       {% if video.title and video.title|length > video.heading|length %}<details class="n-caption"><summary>The whole caption</summary>{{ video.title }}</details>{% endif %}
-      {% if not video.title and not video.still %}<p class="hint">{% if video.platform == "tiktok" %}TikTok shares only its player with the planner: its caption shows when it plays{% if claude and video.trip %}, and Find the places has Claude look it up on the web{% endif %}.{% else %}{{ video.get_platform_display }} didn't share its details with the planner: it may be a private post, which only plays in the app.{% endif %}</p>{% endif %}
+      {% if not video.title and not video.still %}<p class="hint">{% if video.platform == "tiktok" %}TikTok shares only its player with the planner: its caption shows when it plays{% if claude and video.trip %}, and Find the places has Claude look it up on the web{% endif %}. For a picture of your own, take a screenshot in TikTok and add it here.{% else %}{{ video.get_platform_display }} didn't share its details with the planner: it may be a private post, which only plays in the app.{% endif %}</p>{% endif %}
       <div class="n-actions">
         <a class="btn" href="{{ video.url }}" target="_blank" rel="noopener">Open in {{ video.get_platform_display }} <i class="n-i n-i--out" aria-hidden="true"></i></a>
         {% if video.trip %}<a class="btn btn--primary" href="{% url 'manage:item_create' video.trip.pk %}?video={{ video.pk }}&amp;next={{ request.path|urlencode }}"><i class="n-i n-i--plus" aria-hidden="true"></i>Make it an activity</a>{% endif %}
+      </div>
+      <div class="n-row n-pic">
+        <form method="post" action="{% url 'manage:video_picture' video.pk %}" enctype="multipart/form-data" class="n-row">
+          {% csrf_token %}
+          <label class="btn btn--small btn--subtle" for="v-picture"><i class="n-i n-i--plus" aria-hidden="true"></i><span data-picture-label>{% if video.still %}Change the picture{% else %}Add a picture{% endif %}</span></label>
+          <input type="file" id="v-picture" name="picture" accept="image/*" class="n-pic__file" data-picture data-picture-send required>
+          <button type="submit" class="btn btn--small" data-picture-button>Use it</button>
+        </form>
+        {% if video.still %}
+        <form method="post" action="{% url 'manage:video_picture' video.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="remove" value="1">
+          <button type="submit" class="btn btn--small btn--subtle">Remove the picture</button>
+        </form>
+        {% endif %}
       </div>
       {% if video.item %}<p class="n-vcard__planned"><i class="n-i n-i--check" aria-hidden="true"></i> Planned: <a href="{% url 'manage:item_edit' video.trip.pk video.item.pk %}?next={{ request.path|urlencode }}">{{ video.item.title }}</a>, {{ video.item.day.date|date:"D j M" }}</p>{% endif %}
     </header>

@@ -1,7 +1,8 @@
 {% extends "manage/base.html" %}
 {% load static %}
 {% comment %} Save a video: where the iPhone's Save to Trip Planner shortcut lands, with the shared link. Pick the inbox or a
-   trip (the last one chosen is ready), add a note and tags, and Save (journeys/video_views.save). {% endcomment %}
+   trip (the last one chosen is ready), add a note, a picture (a screenshot: TikTok shares none) and tags, and Save
+   (journeys/video_views.save). {% endcomment %}
 
 {% block page_title %}Save a video{% endblock %}
 
@@ -14,7 +15,7 @@
 </header>
 
 {% if url %}
-<form method="post" class="n-save" style="margin-block-start: 1.5rem">
+<form method="post" class="n-save" style="margin-block-start: 1.5rem" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="u" value="{{ text }}">
   <p class="n-save__link">{% if link %}<span class="n-plat n-plat--{{ link.platform }}">{{ platform }}</span>{% endif %}<span>{{ url|truncatechars:90 }}</span></p>
@@ -32,6 +33,11 @@
   <div class="field">
     <label for="save-note">What's in it <span class="muted">(optional: a note)</span></label>
     <textarea id="save-note" name="note" rows="2" placeholder="A place, a dish, why it caught your eye"></textarea>
+  </div>
+  <div class="field">
+    <label for="save-picture">A picture <span class="muted">(optional)</span></label>
+    <input type="file" id="save-picture" name="picture" accept="image/*" data-picture>
+    {% if link.platform == "tiktok" %}<p class="hint">TikTok doesn't share its picture with the planner, so its card shows TikTok's own preview. For a picture of your own, take a screenshot in TikTok first and choose it here.</p>{% endif %}
   </div>
   <div class="field">
     <label for="save-tags">Tags <span class="muted">(optional)</span></label>

@@ -78,10 +78,15 @@ def save(request):
         except videos.LinkError as exc:
             messages.error(request, str(exc))
             return redirect(_next_url(request, reverse("manage:video_save") + "?u=" + _quoted(text)))
+        private = created and not (video.title or video.still or video.platform == Video.Platform.TIKTOK)
+        if request.FILES.get("picture"):
+            try:
+                videos.take_picture(video, request.FILES["picture"])
+            except videos.PictureError as exc:
+                messages.warning(request, f"Saved without the picture: {exc}")
         request.session[LAST_TRIP] = trip.pk if trip else "inbox"
         place = f"'{trip.title}'" if trip else "your inspiration inbox"
         if created:
-            private = not (video.title or video.still or video.platform == Video.Platform.TIKTOK)
             messages.success(request, f"Saved to {place}." + (" The platform didn't share its details: it may be private." if private else ""))
         else:
             messages.info(request, f"Already saved to {place}.")
@@ -149,6 +154,24 @@ def video_vote(request, video_pk):
         return _back(request, item)
     choice = request.POST.get("choice", "")
     videos.vote(item, request.user, "" if choice == request.POST.get("mine") else choice)
+    return _back(request, item)
+
+
+@staff_required
+@require_POST
+def video_picture(request, video_pk):
+    """A picture chosen for the video (a screenshot of it: TikTok shares none with the planner), or, with "remove", none."""
+    item = _video(request, video_pk)
+    if request.POST.get("remove"):
+        videos.drop_picture(item)
+        messages.success(request, "Picture removed.")
+        return _back(request, item)
+    try:
+        videos.take_picture(item, request.FILES.get("picture"))
+    except videos.PictureError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Picture added.")
     return _back(request, item)
 
 

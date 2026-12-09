@@ -9,6 +9,8 @@ from datetime import date, time
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -19,6 +21,7 @@ from .test_co_organisers import PEOPLE, trip_data, who
 from .test_hub import KEY
 
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 64
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 
 INSTAGRAM_EMBED = """<div class="Caption"><a class="CaptionUsername" href="https://www.instagram.com/tokyofoodie/" target="_blank">tokyofoodie</a><br /><br />
 The best tonkotsu in Shinjuku &#x1f35c;<br />📍 Fuunji, 2-14-3 Yoyogi<div class="CaptionComments"><a>View all 9 comments</a></div></div>
@@ -349,6 +352,64 @@ class InspirationTests(TestCase):
         public_map = self.client.get(reverse("journeys:map", args=[self.trip.slug]))
         self.assertEqual(public_map.status_code, 200)
         self.assertNotIn("videos", public_map.json())
+
+    def test_tiktoks_preview_and_a_picture_of_your_own(self):
+        """Aaron, 9 Dec 2026: a TikTok video's picture didn't come through (TikTok shows this server none). Its card shows
+        TikTok's own player, paused on its cover, until someone adds a picture of their own (a screenshot)."""
+        self.save(trip=self.trip.pk)
+        video = Video.objects.get()
+        videos.drop_picture(video)
+        listing = reverse("manage:trip_videos", args=[self.trip.pk])
+        cover = "https://www.tiktok.com/player/v1/7301234567890123456?controls=0&amp;"
+        page = self.client.get(listing, headers=who(2))
+        self.assertContains(page, f'<iframe class="n-cover" src="{cover}')
+        self.assertContains(page, "data-cover")
+        own = self.client.get(video.get_absolute_url(), headers=who(2))
+        self.assertContains(own, "data-cover")
+        self.assertContains(own, "Add a picture")
+        self.assertContains(own, 'enctype="multipart/form-data"')
+        # Ben adds a screenshot: it's the card's picture now, in place of TikTok's preview.
+        picture = reverse("manage:video_picture", args=[video.pk])
+        self.client.post(picture, {"picture": SimpleUploadedFile("shot.png", PNG, "image/png")}, headers=who(2))
+        video.refresh_from_db()
+        self.assertTrue(video.still.name.endswith(".png"))
+        page = self.client.get(listing, headers=who(1))
+        self.assertNotContains(page, "data-cover")
+        self.assertContains(page, reverse("manage:video_still", args=[video.pk]))
+        still = self.client.get(reverse("manage:video_still", args=[video.pk]), headers=who(1))
+        self.assertEqual((still.status_code, still["Content-Type"]), (200, "image/png"))
+        self.assertContains(self.client.get(video.get_absolute_url(), headers=who(1)), "Change the picture")
+        # Not a picture, or too big: it says why, and the picture stays.
+        first = video.still.name
+        for upload, why in ((SimpleUploadedFile("notes.txt", b"hello", "image/png"), "isn&#x27;t a picture the planner can show"),
+                            (SimpleUploadedFile("big.png", PNG + b"0" * videos.MAX_PICTURE, "image/png"), "too big")):
+            response = self.client.post(picture, {"picture": upload}, headers=who(1), follow=True)
+            self.assertContains(response, why)
+        video.refresh_from_db()
+        self.assertEqual(video.still.name, first)
+        # Cy doesn't plan the trip; removing the picture brings TikTok's preview back, and the file goes.
+        self.assertEqual(self.client.post(picture, {"remove": "1"}, headers=who(3)).status_code, 404)
+        self.client.post(picture, {"remove": "1"}, headers=who(1))
+        video.refresh_from_db()
+        self.assertFalse(video.still)
+        self.assertFalse(default_storage.exists(first))
+        self.assertContains(self.client.get(listing, headers=who(1)), "data-cover")
+
+    def test_a_picture_chosen_when_saving(self):
+        page = self.client.get(reverse("manage:video_save"), {"u": self.TIKTOK}, headers=who(1))
+        self.assertContains(page, 'enctype="multipart/form-data"')
+        self.assertContains(page, 'name="picture"')
+        self.assertContains(page, "take a screenshot in TikTok first")
+        kept = set(default_storage.listdir("inspiration")[1]) if default_storage.exists("inspiration") else set()
+        self.save(trip=self.trip.pk, picture=SimpleUploadedFile("shot.png", PNG, "image/png"))
+        video = Video.objects.get()
+        self.assertTrue(video.still.name.endswith(".png"), "the chosen picture, in place of the platform's")
+        added = set(default_storage.listdir("inspiration")[1]) - kept
+        self.assertEqual(added, {video.still.name.split("/")[-1]}, "the platform's still, read first, isn't left behind")
+        response = self.save(text="https://youtu.be/dQw4w9WgXcQ", trip=self.trip.pk, picture=SimpleUploadedFile("a.txt", b"hello"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Video.objects.count(), 2, "saved, without the picture")
+        self.assertFalse(Video.objects.get(platform="youtube").still)
 
     def test_removed(self):
         self.save(trip=self.trip.pk)

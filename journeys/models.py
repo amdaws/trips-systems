@@ -1197,6 +1197,15 @@ class Video(models.Model):
     def tag_list(self):
         return [tag for tag in (t.strip() for t in (self.tags or "").split(",")) if tag]
 
+    @property
+    def cover_url(self):
+        """For a TikTok video with no still (TikTok shows this server no picture): TikTok's own player, paused and without
+        its controls, so a card shows the video's cover. Empty for other platforms."""
+        if self.platform != self.Platform.TIKTOK or not self.video_id.isdigit():
+            return ""
+        return (f"https://www.tiktok.com/player/v1/{self.video_id}?controls=0&progress_bar=0&play_button=0&volume_control=0"
+                "&fullscreen_button=0&timestamp=0&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0")
+
     def get_absolute_url(self):
         return reverse("manage:video", args=[self.pk])
 

@@ -38,6 +38,7 @@ urlpatterns = [
     path("inspiration/<int:video_pk>/still/", vv.video_still, name="video_still"),
     path("inspiration/<int:video_pk>/vote/", vv.video_vote, name="video_vote"),
     path("inspiration/<int:video_pk>/edit/", vv.video_edit, name="video_edit"),
+    path("inspiration/<int:video_pk>/picture/", vv.video_picture, name="video_picture"),
     path("inspiration/<int:video_pk>/notes/", vv.video_note_add, name="video_note_add"),
     path("inspiration/<int:video_pk>/notes/<int:note_pk>/delete/", vv.video_note_delete, name="video_note_delete"),
     path("inspiration/<int:video_pk>/move/", vv.video_move, name="video_move"),

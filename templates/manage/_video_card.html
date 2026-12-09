@@ -1,9 +1,10 @@
 {% comment %} A saved video as a card (a trip's Inspiration, the inbox): its still, platform and votes, then its words, place
-   and tags, and under them its notes on what's in it (added in place). `move`: a Move to trip control, in the inbox.
-{% endcomment %}
+   and tags, and under them its notes on what's in it (added in place). A TikTok video with no still shows TikTok's own
+   player, paused on its cover (inspiration.js drops it if TikTok says it failed). `move`: a Move to trip control, in the
+   inbox. {% endcomment %}
 <li class="n-vcard" data-light>
   <div class="n-vcard__still">
-    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="" loading="lazy" decoding="async">{% else %}<span class="n-vcard__none">{{ video.get_platform_display }}</span>{% endif %}
+    {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="" loading="lazy" decoding="async">{% else %}<span class="n-vcard__none">{{ video.get_platform_display }}</span>{% if video.cover_url %}<iframe class="n-cover" src="{{ video.cover_url }}" title="{{ video.heading }}: TikTok's preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin" data-cover></iframe>{% endif %}{% endif %}
     <span class="n-plat n-plat--{{ video.platform }}">{{ video.get_platform_display }}</span>
     {% if video.lead %}<span class="n-vcard__score{% if video.lead.0 == 'must' %} n-vcard__score--must{% endif %}">{{ video.lead.1 }}</span>{% endif %}
     {% if video.embed_url %}<span class="n-vcard__play" aria-hidden="true"><i class="n-i n-i--play"></i></span>{% endif %}

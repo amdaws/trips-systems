@@ -1366,7 +1366,7 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .n-filter a[aria-current] { border-color: var(--red-line); background: var(--red-fill); color: var(--ink); box-shadow: var(--glow); }
 
 .n-vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.n-vcard { position: relative; display: grid; grid-template-rows: auto 1fr; overflow: hidden; border: 1px solid var(--hair); border-radius: var(--r-l); background: var(--glass); transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; }
+.n-vcard { position: relative; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; border: 1px solid var(--hair); border-radius: var(--r-l); background: var(--glass); transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; }
 .n-vcard:hover, .n-vcard:focus-within { border-color: var(--red-line); box-shadow: var(--glow); transform: translateY(-2px); }
 .n-vcard__still { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; background: radial-gradient(14rem 12rem at 30% 20%, rgb(255 59 78 / 0.22), transparent 70%), var(--fill-2); }
 .n-vcard__still img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
@@ -1384,6 +1384,28 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .n-vcard__planned { color: var(--mint); font-size: 0.78rem; }
 .n-vcard__move { position: relative; z-index: 1; display: flex; gap: 0.35rem; margin-block-start: 0.3rem; }
 .n-vcard__move select { flex: 1; min-inline-size: 0; }
+.n-vcard:has(.n-vnotes:focus-within) { transform: none; }   /* still while a note is typed */
+
+/* A video's notes on what's in it: a panel along the bottom of its card (above the card's own link), and on its page */
+.n-vnotes { position: relative; z-index: 1; display: grid; gap: 0.5rem; padding: 0.7rem 0.95rem 0.8rem; border-block-start: 1px solid var(--hair); background: var(--fill); }
+.n-vnotes--page { padding: 0; border: 0; background: none; }
+.n-vnotes__head { display: flex; align-items: center; gap: 0.45rem; margin: 0; color: var(--ink-3); font: 300 0.58rem/1.4 var(--wide); letter-spacing: 0.16em; text-transform: uppercase; }
+.n-vnotes__head .n-mono { color: var(--red-2); letter-spacing: 0; }
+.n-vnotes__list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.n-vnote { display: grid; gap: 0.1rem; padding-inline-start: 0.6rem; border-inline-start: 2px solid var(--red-line); }
+.n-vnote__text { margin: 0; color: var(--ink); font-size: 0.8rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.n-vcard .n-vnote__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.n-vnotes--page .n-vnote__text { font-size: 0.9rem; }
+.n-vnote__by { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; color: var(--ink-3); font-size: 0.68rem; }
+.n-vnote__by form { display: contents; }
+.n-vnote__x { display: grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; margin: -0.3rem -0.3rem -0.3rem 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); font-size: 0.72rem; cursor: pointer; }
+.n-vnote__x:hover, .n-vnote__x:focus-visible { background: var(--fill-2); color: var(--red-2); }
+.n-vnotes__add { display: flex; gap: 0.35rem; }
+.n-vnotes__add .input { flex: 1; min-inline-size: 0; }
+.n-vnotes__go { display: grid; flex: none; place-items: center; inline-size: 1.95rem; block-size: 1.95rem; border: 1px solid var(--red-line); border-radius: var(--r-s); background: var(--red-fill); color: var(--ink); font-size: 0.75rem; cursor: pointer; transition: box-shadow 0.2s ease; }
+.n-vnotes__go:hover, .n-vnotes__go:focus-visible { box-shadow: var(--glow); }
+.n-vnotes--page .n-vnotes__add .input { min-block-size: 2.4rem; font-size: 0.9rem; }
+.n-vnotes--page .n-vnotes__go { inline-size: 2.4rem; block-size: 2.4rem; }
 .n-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
 .n-tags li, .n-tag { display: inline-flex; align-items: center; min-block-size: 1.4rem; padding: 0 0.5rem; border: 1px solid var(--hair-2); border-radius: 6px; color: var(--ink-2); font-size: 0.7rem; }
 button.n-tag { background: none; cursor: pointer; }
@@ -1451,6 +1473,8 @@ button.n-tag:hover { border-color: var(--red-line); color: var(--ink); }
   .n-video--wide .n-player { inline-size: 100%; }
   .n-vgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
   .n-vcard__body { padding: 0.65rem 0.7rem 0.8rem; }
+  .n-vnotes:not(.n-vnotes--page) { padding: 0.6rem 0.7rem 0.7rem; }
+  .n-vnotes__add .input { font-size: 1rem; }   /* 16px and up: iOS Safari doesn't zoom in when it's tapped */
   .n-vcard__score { inset-block: auto 0.6rem; inset-inline: 0.6rem auto; }
   .n-place { grid-template-columns: minmax(0, 1fr); }
   .n-place__do { grid-column: 1; grid-row: auto; justify-content: flex-start; }   /* under the platform, not beside it: two-across cards are narrow */

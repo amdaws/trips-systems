@@ -235,7 +235,7 @@ def look_up(kind, name, city="", url="", timeout=TIMEOUT):
 
 
 VIDEO_SYSTEM = (
-    "You read what a short travel video says about itself (its caption, its account, and the note of the person who saved "
+    "You read what a short travel video says about itself (its caption, its account, and the planners' notes on what's in "
     "it) for a private trip planner, and name the places it shows or recommends: restaurants, cafés, bars, sights, "
     "viewpoints, shops, markets, hotels, neighbourhoods, walks. When the caption isn't given, search the web for the video's "
     "link to find it (search results show a video's caption), and say so; otherwise search only to confirm a place's exact "
@@ -277,7 +277,7 @@ VIDEO_SCHEMA = {
 
 def video_places(text, timeout=TIMEOUT):
     """{"summary", "places": [...]} for a saved travel video (journeys/videos.py) from `text`: its platform, link,
-    account, caption and the saver's note, never the trip. Claude may search the web to confirm a place (a few US cents
+    account, caption and the planners' notes, never the trip. Claude may search the web to confirm a place (a few US cents
     with Haiku). Kept like the reads, so asking again costs nothing. {} without a key, an answer or the time."""
     text = (text or "").strip()[:8000]
     if not enabled() or not text:

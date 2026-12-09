@@ -1,7 +1,8 @@
 /*
  * Inspiration (saved videos): play a video in its platform's own player only when Play is pressed (until then nothing
- * loads from the platform), paste a copied link, add a suggested tag, copy the Shortcut's address, say a slow form is
- * working, and ask before removing. Without scripts, Play opens the video in its app and the rest are plain forms.
+ * loads from the platform), paste a copied link, add a suggested tag, copy the Shortcut's address, add and remove notes
+ * in place, say a slow form is working, and ask before removing. Without scripts, Play opens the video in its app and
+ * the rest are plain forms.
  */
 (function () {
   "use strict";
@@ -61,6 +62,36 @@
         setTimeout(function () { button.textContent = "Copy"; }, 2000);
       });
     });
+  });
+
+  // Notes on what's in a video: added and removed without leaving the page, so a playing video keeps playing. The
+  // planner sends back the notes redrawn; if that fails, the form is sent the plain way.
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    var panel = form.closest && form.closest("[data-notes]");
+    if (!panel || event.defaultPrevented || !window.fetch || !window.FormData) return;
+    event.preventDefault();
+    if (form.dataset.sending) return;
+    form.dataset.sending = "1";
+    var adding = form.classList.contains("n-vnotes__add");
+    fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.text();
+      })
+      .then(function (text) {
+        var holder = document.createElement("div");
+        holder.innerHTML = text.trim();
+        var fresh = holder.querySelector("[data-notes]");
+        if (!fresh) throw new Error("no notes");
+        panel.replaceWith(fresh);
+        var input = fresh.querySelector('input[name="text"]');
+        if (adding && input) input.focus({ preventScroll: true });
+      })
+      .catch(function () {
+        delete form.dataset.sending;
+        form.submit();
+      });
   });
 
   // A form that takes a while (saving reads the platform; finding places asks Claude) says so, and isn't sent twice.

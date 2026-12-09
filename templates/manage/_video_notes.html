@@ -1,0 +1,35 @@
+{% comment %} A video's notes on what's in it (a place, a dish, the moment to look for): under its card, and on its page
+   (`page`). Each says who wrote it, and its writer can remove it. inspiration.js adds and removes them without leaving
+   the page, so a playing video keeps playing; without scripts the forms come back to `next` (this page, at these notes).
+{% endcomment %}
+{% with back=next|default:request.get_full_path %}
+<div class="n-vnotes{% if page %} n-vnotes--page{% endif %}" id="notes-{{ video.pk }}" data-notes>
+  {% if not page %}<p class="n-vnotes__head">What's in it{% if video.note_list %}<span class="n-mono">{{ video.note_list|length }}</span>{% endif %}</p>{% endif %}
+  {% if video.note_list %}
+  <ul class="n-vnotes__list" role="list">
+    {% for note in video.note_list %}
+    <li class="n-vnote">
+      <p class="n-vnote__text">{{ note.text }}</p>
+      <div class="n-vnote__by">
+        <span>{{ note.by }}{% if note.by %} · {% endif %}<span class="n-mono">{{ note.created_at|date:"j M" }}</span></span>
+        {% if note.mine %}
+        <form method="post" action="{% url 'manage:video_note_delete' video.pk note.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ back }}{% if not next %}#notes-{{ video.pk }}{% endif %}">{% if page %}<input type="hidden" name="page" value="1">{% endif %}
+          <button type="submit" class="n-vnote__x" aria-label="Remove the note: {{ note.text|truncatechars:40 }}" title="Remove"><i class="n-i n-i--close" aria-hidden="true"></i></button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif page %}<p class="n-dim small">No notes yet.</p>{% endif %}
+  <form method="post" action="{% url 'manage:video_note_add' video.pk %}" class="n-vnotes__add">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ back }}{% if not next %}#notes-{{ video.pk }}{% endif %}">{% if page %}<input type="hidden" name="page" value="1">{% endif %}
+    <label class="visually-hidden" for="note-{{ video.pk }}{% if page %}-page{% endif %}">A note on what's in it</label>
+    <input class="input input--small" id="note-{{ video.pk }}{% if page %}-page{% endif %}" name="text" maxlength="1000" autocomplete="off" placeholder="{% if page %}A place, a dish, the moment to look for…{% else %}Add a note…{% endif %}" required>
+    <button type="submit" class="n-vnotes__go" aria-label="Add the note" title="Add the note"><i class="n-i n-i--plus" aria-hidden="true"></i></button>
+  </form>
+</div>
+{% endwith %}

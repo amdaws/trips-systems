@@ -3,7 +3,7 @@
 How one arrives: on an iPhone, the video's Share button runs a Shortcut that opens the planner's Save page with its link
 (see save_url and templates/manage/inspiration_setup.html); anywhere, its link can be pasted on an Inspiration page.
 Saved without a trip, it waits in the inbox of whoever saved it until it's moved into one. In a trip, everyone planning it
-sees it, votes on it (Must do, Maybe, Skip), adds notes and tags, has Claude find the places it shows (pinned on the
+sees it, votes on it (Must do, Maybe, Skip), notes what's in it (under its card) and tags it, has Claude find the places it shows (pinned on the
 trip's map), and turns one into an activity.
 
 A video is kept as its link, never a copy. What the planner reads about it, once, when it's saved, comes from what the
@@ -29,7 +29,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import claude_read, geocode, stay_import
-from .models import Place, Trip, Video, VideoVote
+from .models import Place, Trip, Video, VideoNote, VideoVote
 
 log = logging.getLogger(__name__)
 
@@ -316,9 +316,9 @@ def keep_still(video, address):
 
 
 def save(text, user, trip=None, note="", tags=""):
-    """Save the video linked in `text` (shared words or a pasted link) for `trip`, or in `user`'s inbox. Returns
-    (video, created): a link already saved there is the one already saved (with the note added). LinkError when the
-    words hold no link."""
+    """Save the video linked in `text` (shared words or a pasted link) for `trip`, or in `user`'s inbox, with `note` as
+    its first note. Returns (video, created): a link already saved there is the one already saved (with the note added).
+    LinkError when the words hold no link."""
     url = link_in(text)
     if not url:
         raise LinkError("There's no link there. In the app, press Share, then Copy link, and paste it here.")
@@ -327,8 +327,7 @@ def save(text, user, trip=None, note="", tags=""):
         link = resolve(link)
     same = Video.objects.filter(url=link.url, **({"trip": trip} if trip else {"trip__isnull": True, "saved_by": user})).first()
     if same:
-        if note.strip() and note.strip() not in same.note:
-            same.note = "\n\n".join(part for part in (same.note, note.strip()) if part)
+        add_note(same, user, note)
         if tags:
             same.tags = clean_tags(", ".join(same.tag_list + clean_tags(tags).split(", ")))
         same.save()
@@ -339,10 +338,22 @@ def save(text, user, trip=None, note="", tags=""):
     video = Video(trip=trip, saved_by=user, platform=link.platform, url=link.url[:600], video_id=link.video_id[:100],
                   embed_url=link.embed[:800], tall=link.tall, title=(found.get("title") or "")[:5000],
                   author=(found.get("author") or "")[:200], author_url=_https(found.get("author_url"))[:600],
-                  note=note.strip()[:5000], tags=clean_tags(tags))
+                  tags=clean_tags(tags))
     keep_still(video, found.get("still") or "")
     video.save()
+    add_note(video, user, note)
     return video, True
+
+
+NOTE_LENGTH = 1000
+
+
+def add_note(video, user, text):
+    """A note on the video by `user` (what's in it): None when it's empty, or the same as one already there."""
+    text = str(text or "").strip()[:NOTE_LENGTH].strip()
+    if not text or video.notes.filter(text=text).exists():
+        return None
+    return VideoNote.objects.create(video=video, user=user, text=text)
 
 
 def _https(url):
@@ -387,7 +398,8 @@ def vote(video, user, choice):
 def tally(videos, user):
     """Each video's .score (Must do 2, Maybe 1, Skip −1), .mine (this person's vote), .counts ({choice: [names]}),
     .buttons ([(choice, label, names)], for its page), .lead ("Must do · 2": the most-given vote, for its card) and
-    .saved_name (who saved it, as the other planners know them)."""
+    .saved_name (who saved it, as the other planners know them), and .note_list: its notes, each with .by (who wrote it:
+    "You", or their name) and .mine (theirs to remove)."""
     from .models import person_name
 
     for video in videos:
@@ -402,6 +414,10 @@ def tally(videos, user):
         video.lead = (top[0], f"{top[1]} · {len(top[2])}") if top else None
         saver = video.saved_by if video.saved_by_id else None
         video.saved_name = "you" if video.saved_by_id == user.pk else (person_name(saver) if saver else "")
+        video.note_list = list(video.notes.all())
+        for note in video.note_list:
+            note.mine = note.user_id == user.pk or note.user_id is None   # a note by someone no longer here: anyone may tidy it
+            note.by = "You" if note.user_id == user.pk else (person_name(note.user) if note.user_id else "")
     return videos
 
 
@@ -409,7 +425,7 @@ def tally(videos, user):
 
 
 def caption_for_claude(video):
-    """What Claude reads to find the places: the platform, account, caption and the saver's note (never the trip). Without
+    """What Claude reads to find the places: the platform, account, caption and the planners' notes (never the trip). Without
     a caption (TikTok shows some servers only its player), Claude looks for it on the web."""
     parts = [f"Platform: {video.get_platform_display()}", f"Link: {video.url}"]
     if video.author:
@@ -418,9 +434,15 @@ def caption_for_claude(video):
         parts.append(f"Caption:\n{video.title[:4000]}")
     else:
         parts.append("Caption: not given. Search the web for this video's link (or its account and words) to find it.")
-    if video.note:
-        parts.append(f"Note from the person who saved it:\n{video.note[:1500]}")
+    notes = notes_text(video)
+    if notes:
+        parts.append(f"Notes from the people planning the trip, on what's in it:\n{notes[:1500]}")
     return "\n\n".join(parts)
+
+
+def notes_text(video):
+    """Its notes as one piece of text, a line each (oldest first)."""
+    return "\n".join(f"- {note.text}" for note in video.notes.all())
 
 
 def find_places(video, started=None, budget=26):
@@ -515,6 +537,7 @@ def activity_initial(video, index=None):
         initial["title"] = video.heading[:200]
         if video.place_id:
             initial["place"] = video.place
-    if video.note:
-        initial["private_notes"] = video.note
+    notes = notes_text(video)
+    if notes:
+        initial["private_notes"] = notes
     return initial

@@ -1163,7 +1163,6 @@ class Video(models.Model):
     author = models.CharField(max_length=200, blank=True)
     author_url = models.URLField(max_length=600, blank=True)
     still = models.FileField(upload_to=video_still_path, blank=True)
-    note = models.TextField(blank=True)
     tags = models.CharField(max_length=300, blank=True, help_text="Separated by commas.")
     # What Claude found in its caption (journeys/videos.py find_places): [{name, name_local, kind, city, country, address,
     # why, place}], place being the pinned Place's id (or None when the map couldn't find it).
@@ -1220,6 +1219,22 @@ class VideoVote(models.Model):
 
     def __str__(self):
         return f"{self.get_choice_display()} on {self.video_id}"
+
+
+class VideoNote(models.Model):
+    """A note on a saved video, shown under its card: what's in it (a place, a dish, the moment to look for), by whoever
+    wrote it. Everyone who sees the video sees its notes; Claude reads them when it finds the places."""
+
+    video = models.ForeignKey(Video, on_delete=models.CASCADE, related_name="notes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return self.text[:60]
 
 
 class TripChange(models.Model):

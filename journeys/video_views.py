@@ -1,5 +1,6 @@
 """Inspiration pages (journeys/videos.py): a trip's saved videos, the inbox, the Save page the iPhone Shortcut opens, and
-each video's own page (its player, votes, note and tags, the places Claude found, and Make it an activity)."""
+each video's own page (its player, votes, notes and tags, the places Claude found, and Make it an activity). Its notes
+(what's in it) are under its card too, added there without leaving the page."""
 
 import mimetypes
 import time
@@ -12,18 +13,19 @@ from django.views.decorators.http import require_POST
 
 from . import claude_read, videos
 from .manage_views import _context, _next_url, _trip, staff_required
-from .models import Trip, Video, VideoVote
+from .models import Trip, Video, VideoNote, VideoVote
 
 LAST_TRIP = "inspiration:trip"   # the session remembers the trip last saved to, for the next Save
 SORTS = {"votes": "Most wanted", "new": "Newest"}
 
 
 def _video(request, video_pk):
-    return get_object_or_404(videos.visible_to(request.user).select_related("trip", "place", "item__day", "saved_by"), pk=video_pk)
+    return get_object_or_404(videos.visible_to(request.user).select_related("trip", "place", "item__day", "saved_by")
+                             .prefetch_related("votes__user", "notes__user"), pk=video_pk)
 
 
 def _cards(request, queryset):
-    found = list(queryset.select_related("saved_by", "place", "item__day").prefetch_related("votes__user"))
+    found = list(queryset.select_related("saved_by", "place", "item__day").prefetch_related("votes__user", "notes__user"))
     return videos.tally(found, request.user)
 
 
@@ -154,11 +156,42 @@ def video_vote(request, video_pk):
 @require_POST
 def video_edit(request, video_pk):
     item = _video(request, video_pk)
-    item.note = request.POST.get("note", "").strip()[:5000]
     item.tags = videos.clean_tags(request.POST.get("tags", ""))
-    item.save(update_fields=["note", "tags", "updated_at"])
-    messages.success(request, "Saved the note and tags.")
+    item.save(update_fields=["tags", "updated_at"])
+    messages.success(request, "Saved the tags.")
     return _back(request, item)
+
+
+def _notes(request, item):
+    """After a note is added or removed: from inspiration.js (which sends it without leaving the page, so a playing video
+    keeps playing), the redrawn notes; otherwise back to the page it was sent from."""
+    if request.headers.get("X-Requested-With") == "fetch":
+        item = _video(request, item.pk)
+        videos.tally([item], request.user)
+        return render(request, "manage/_video_notes.html", {"video": item, "next": _next_url(request, ""),
+                                                            "page": request.POST.get("page") == "1"})
+    return _back(request, item)
+
+
+@staff_required
+@require_POST
+def video_note_add(request, video_pk):
+    item = _video(request, video_pk)
+    videos.add_note(item, request.user, request.POST.get("text", ""))
+    return _notes(request, item)
+
+
+@staff_required
+@require_POST
+def video_note_delete(request, video_pk, note_pk):
+    """Only whoever wrote a note removes it (a note by someone no longer here, anyone who sees the video)."""
+    item = _video(request, video_pk)
+    note = get_object_or_404(VideoNote, pk=note_pk, video=item)
+    if note.user_id in (None, request.user.pk):
+        note.delete()
+    elif request.headers.get("X-Requested-With") != "fetch":
+        messages.error(request, "Only whoever wrote a note can remove it.")
+    return _notes(request, item)
 
 
 @staff_required

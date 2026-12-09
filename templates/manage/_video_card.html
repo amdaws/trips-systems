@@ -1,5 +1,6 @@
 {% comment %} A saved video as a card (a trip's Inspiration, the inbox): its still, platform and votes, then its words, place
-   and tags. `move`: a Move to trip control, in the inbox. {% endcomment %}
+   and tags, and under them its notes on what's in it (added in place). `move`: a Move to trip control, in the inbox.
+{% endcomment %}
 <li class="n-vcard" data-light>
   <div class="n-vcard__still">
     {% if video.still %}<img src="{% url 'manage:video_still' video.pk %}" alt="" loading="lazy" decoding="async">{% else %}<span class="n-vcard__none">{{ video.get_platform_display }}</span>{% endif %}
@@ -23,4 +24,5 @@
     </form>
     {% endif %}
   </div>
+  {% include "manage/_video_notes.html" %}
 </li>

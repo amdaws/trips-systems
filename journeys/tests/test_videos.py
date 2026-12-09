@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from journeys import claude_read, videos
-from journeys.models import Item, Place, Trip, Video, VideoVote
+from journeys.models import Item, Place, Trip, Video, VideoNote, VideoVote
 
 from .test_co_organisers import PEOPLE, trip_data, who
 from .test_hub import KEY
@@ -25,6 +25,10 @@ The best tonkotsu in Shinjuku &#x1f35c;<br />📍 Fuunji, 2-14-3 Yoyogi<div clas
 <img class="EmbeddedMediaImage" alt="Instagram post" src="https://scontent.cdninstagram.com/v/a.jpg?x=1&amp;y=2" />"""
 FACEBOOK_PAGE = """<html><head><meta property="og:title" content="12K views &#xb7; 300 reactions | Night market in Taipei | Taipei Eats | Facebook" />
 <meta property="og:description" content="Shilin night market: what to eat" /><meta property="og:image" content="https://scontent.xx.fbcdn.net/b.jpg" /></head></html>"""
+
+
+def texts(video):
+    return list(video.notes.values_list("text", flat=True))
 
 
 def fake_get(responses):
@@ -178,7 +182,7 @@ class InspirationTests(TestCase):
         self.assertRedirects(response, video.get_absolute_url(), fetch_redirect_response=False)
         self.assertIsNone(video.trip)
         self.assertEqual((video.saved_by, video.platform, video.url, video.author), (self.ann, "tiktok", self.TIKTOK, "Kyoto Eats"))
-        self.assertEqual((video.heading, video.note, video.tags), ("Kyoto's best matcha", "Go early", "drink, matcha"))
+        self.assertEqual((video.heading, texts(video), video.tags), ("Kyoto's best matcha", ["Go early"], "drink, matcha"))
         self.assertTrue(video.still.name.endswith(".jpg"))
         self.assertEqual(self.client.get(reverse("manage:video_still", args=[video.pk]), headers=who(1)).status_code, 200)
         # Only Ann sees her inbox.
@@ -187,10 +191,10 @@ class InspirationTests(TestCase):
         for n in (2, 3):
             self.assertEqual(self.client.get(video.get_absolute_url(), headers=who(n)).status_code, 404)
             self.assertEqual(self.client.get(reverse("manage:video_still", args=[video.pk]), headers=who(n)).status_code, 404)
-        # Saving the same link again keeps one, with the note added.
+        # Saving the same link again keeps one, with the note added (once).
         self.save(text=f"{self.TIKTOK}", note="Closes at 5")
-        video.refresh_from_db()
-        self.assertEqual((Video.objects.count(), video.note), (1, "Go early\n\nCloses at 5"))
+        self.save(text=f"{self.TIKTOK}", note="Go early")
+        self.assertEqual((Video.objects.count(), texts(video)), (1, ["Go early", "Closes at 5"]))
         # Moved into the trip: Ben, who plans it too, sees it; Cy still doesn't.
         self.client.post(reverse("manage:video_move", args=[video.pk]), {"trip": self.trip.pk}, headers=who(1))
         video.refresh_from_db()
@@ -227,12 +231,67 @@ class InspirationTests(TestCase):
         self.assertContains(page, "Ann")
         self.client.post(vote, {"choice": "maybe", "mine": "maybe"}, headers=who(2))   # pressed again: taken back
         self.assertEqual(VideoVote.objects.count(), 1)
-        self.client.post(reverse("manage:video_edit", args=[video.pk]), {"note": "Book ahead", "tags": "food, #Kyoto"}, headers=who(2))
+        self.client.post(reverse("manage:video_edit", args=[video.pk]), {"tags": "food, #Kyoto"}, headers=who(2))
+        self.client.post(reverse("manage:video_note_add", args=[video.pk]), {"text": "Book ahead"}, headers=who(2))
         video.refresh_from_db()
-        self.assertEqual((video.note, video.tags), ("Book ahead", "food, kyoto"))
+        self.assertEqual((texts(video), video.tags), (["Book ahead"], "food, kyoto"))
         listing = self.client.get(reverse("manage:trip_videos", args=[self.trip.pk]), {"tag": "kyoto"}, headers=who(1))
         self.assertContains(listing, "Must do · 1")
         self.assertContains(self.client.get(reverse("manage:trip_videos", args=[self.trip.pk]), {"tag": "view"}, headers=who(1)), "No videos tagged view")
+
+    def test_notes_under_each_card(self):
+        """Aaron, 9 Dec 2026: a small panel under each video, with notes on what's in it."""
+        self.save(trip=self.trip.pk, note="Matcha at Ippodo")
+        video = Video.objects.get()
+        listing = reverse("manage:trip_videos", args=[self.trip.pk])
+        add = reverse("manage:video_note_add", args=[video.pk])
+        back = f"{listing}#notes-{video.pk}"
+        # Under its card: the notes, who wrote each, and a box to add one, which comes back to the card.
+        page = self.client.get(listing, {"sort": "new"}, headers=who(2))
+        self.assertContains(page, f'id="notes-{video.pk}"')
+        self.assertContains(page, "Matcha at Ippodo")
+        self.assertContains(page, "Ann · ")
+        self.assertContains(page, f'action="{add}"')
+        self.assertContains(page, f'name="next" value="{listing}?sort=new#notes-{video.pk}"')
+        response = self.client.post(add, {"text": "  The view at 0:40 is Kiyomizu-dera  ", "next": back}, headers=who(2))
+        self.assertRedirects(response, back, fetch_redirect_response=False)
+        # From inspiration.js (so a playing video keeps playing): just the notes, redrawn.
+        reply = self.client.post(add, {"text": "Closes at 5", "next": back}, headers={**who(1), "X-Requested-With": "fetch"})
+        self.assertEqual(reply.status_code, 200)
+        self.assertTemplateUsed(reply, "manage/_video_notes.html")
+        self.assertNotContains(reply, "<html")
+        self.assertContains(reply, f'name="next" value="{back}"')
+        self.assertContains(reply, "You · ")
+        self.assertContains(reply, "Ben · ")
+        self.assertEqual(texts(video), ["Matcha at Ippodo", "The view at 0:40 is Kiyomizu-dera", "Closes at 5"])
+        self.client.post(add, {"text": "   "}, headers=who(1))
+        self.client.post(add, {"text": "Closes at 5"}, headers=who(1))
+        self.assertEqual(len(texts(video)), 3, "nothing for an empty or repeated note")
+        # Only whoever wrote a note removes it.
+        bens = video.notes.get(user=self.ben)
+        remove = reverse("manage:video_note_delete", args=[video.pk, bens.pk])
+        self.assertNotContains(reply, f'action="{remove}"')
+        self.client.post(remove, headers=who(1))
+        self.assertTrue(VideoNote.objects.filter(pk=bens.pk).exists())
+        self.assertContains(self.client.get(listing, headers=who(2)), f'action="{remove}"')
+        self.client.post(remove, headers=who(2))
+        self.assertFalse(VideoNote.objects.filter(pk=bens.pk).exists())
+        # Cy doesn't plan the trip.
+        self.assertEqual(self.client.post(add, {"text": "Hi"}, headers=who(3)).status_code, 404)
+        self.assertEqual(len(texts(video)), 2)
+        # On its own page too; Claude reads them when it finds the places, and an activity made from it starts with them.
+        own = self.client.get(video.get_absolute_url(), headers=who(1))
+        self.assertContains(own, "<span>What's in it</span>")
+        self.assertContains(own, 'name="page" value="1"')
+        reply = self.client.post(add, {"text": "Go early", "page": "1"}, headers={**who(1), "X-Requested-With": "fetch"})
+        self.assertContains(reply, 'name="page" value="1"')
+        self.assertIn("- Matcha at Ippodo\n- Closes at 5\n- Go early", videos.caption_for_claude(video))
+        form = self.client.get(reverse("manage:item_create", args=[self.trip.pk]), {"video": video.pk}, headers=who(1))
+        self.assertContains(form, "- Matcha at Ippodo")
+        # Removed with the video.
+        video_pk = video.pk
+        self.client.post(reverse("manage:video_delete", args=[video_pk]), headers=who(1))
+        self.assertFalse(VideoNote.objects.filter(video_id=video_pk).exists())
 
     def test_claude_finds_the_places_and_one_becomes_an_activity(self):
         self.save(trip=self.trip.pk)

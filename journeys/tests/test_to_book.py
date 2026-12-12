@@ -79,6 +79,71 @@ class TransportPageTests(PlannerCase):
         self.assertIn("Everything's booked.", page)
 
 
+class TypeFilterTests(PlannerCase):
+    """The Transport page's filter by kind of transport (?type=, one or more), alongside Still to book and Booked."""
+
+    def setUp(self):
+        super().setUp()
+        for mode, day in ((Leg.Mode.BOAT, 3), (Leg.Mode.METRO, 3)):
+            Leg.objects.create(trip=self.trip, mode=mode, origin=self.places["szn"], destination=self.places["szn"],
+                               depart_date=date(2027, 1, day))
+
+    def get(self, **query):
+        with today():
+            return self.client.get(reverse("manage:legs", args=[self.trip.pk]), query)
+
+    def modes(self, response):
+        return [leg.mode for leg in response.context["legs"]]
+
+    def test_a_button_for_each_kind_the_trip_has(self):
+        response = self.get()
+        self.assertEqual([(t["label"], t["count"], t["on"]) for t in response.context["types"]],
+                         [("Flights", 1, False), ("Trains", 1, False), ("Boats", 1, False), ("Metro and trams", 1, False)])
+        page = response.content.decode()
+        self.assertIn('href="?type=train"', page)
+        self.assertIn('<span class="swatch swatch--boat" aria-hidden="true"></span>Boats <span class="n-mono">1</span>', page)
+        self.assertIn('aria-current="true">Every type</a>', page)
+
+    def test_one_kind_or_several(self):
+        response = self.get(type="train")
+        self.assertEqual(self.modes(response), ["train"])
+        types = {t["mode"]: t for t in response.context["types"]}
+        self.assertTrue(types["train"]["on"])
+        self.assertEqual(types["train"]["query"], "")              # pressing it again shows every type
+        self.assertEqual(types["boat"]["query"], "?type=train&type=boat")
+        page = response.content.decode()
+        self.assertIn('<span class="n-figure">1<span class="n-booked__of">/3</span></span>', page)  # the count stays the whole trip's
+        self.assertIn("?next=", page)  # editing comes back to the filtered list
+        both = self.get(type=["boat", "flight"])
+        self.assertEqual(self.modes(both), ["flight", "boat"])
+        self.assertEqual(both.context["picked"], ["flight", "boat"])
+
+    def test_with_still_to_book_and_booked(self):
+        response = self.get(show="to-book", type="train")
+        self.assertEqual([leg.number for leg in response.context["legs"]], ["G388"])
+        tabs = {t["key"]: t for t in response.context["tabs"]}
+        self.assertEqual(tabs["all"]["query"], "?type=train")      # the tabs keep the kind picked
+        self.assertEqual((tabs["to-book"]["count"], tabs["booked"]["count"]), (1, 0))  # and count within it
+        types = {t["mode"]: t for t in response.context["types"]}
+        self.assertEqual(types["flight"]["query"], "?show=to-book&type=flight&type=train")
+        self.assertEqual((types["flight"]["count"], types["metro"]["count"]), (0, 0))   # none of them left to book
+        self.assertIn('class="is-none"', response.content.decode())
+        page = self.get(show="booked", type="train").content.decode()
+        self.assertIn("Nothing booked yet of that type.", page)
+        self.assertIn('href="?show=booked">Show every type</a>', page)
+
+    def test_kinds_the_trip_does_not_have_are_ignored(self):
+        response = self.get(type=["bus", "nonsense"])
+        self.assertEqual(response.context["picked"], [])
+        self.assertEqual(len(response.context["legs"]), 4)
+
+    def test_no_filter_for_a_single_kind(self):
+        Leg.objects.exclude(mode=Leg.Mode.FLIGHT).delete()
+        response = self.get()
+        self.assertEqual(response.context["types"], [])
+        self.assertNotIn("data-type-filter", response.content.decode())
+
+
 class TripPageTests(TestCase):
     def setUp(self):
         self.trip, self.places = sample_trip(visibility=Trip.Visibility.PUBLIC)

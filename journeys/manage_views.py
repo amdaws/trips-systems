@@ -827,16 +827,28 @@ _find_place = link_details.find_place  # the booking imports place pick-ups and 
 
 @staff_required
 def legs(request, pk):
-    """Transport: every leg, or with ?show=to-book or ?show=booked only those (to_book.py), under a
-    count of what's booked and what's still to book."""
+    """Transport: every leg, or with ?show=to-book or ?show=booked only those, and with ?type=train (one or
+    more) only those kinds of transport (to_book.py), under a count of what's booked and what's still to
+    book for the whole trip."""
     trip = _trip(request, pk)
-    legs = to_book.mark(presenters.legs_for(trip), trip)
-    counts = to_book.summary(legs)
+    every = to_book.mark(presenters.legs_for(trip), trip)
+    counts = to_book.summary(every)
     show = request.GET.get("show") if request.GET.get("show") in to_book.SHOW else "all"
-    legs = to_book.only(legs, show)
+    picked = to_book.picked_types(every, request.GET.getlist("type"))
+    typed = to_book.of_types(every, picked)
+    shown = to_book.summary(typed)  # the Still to book and Booked tabs count within the picked kinds
+    tabs = [{"key": "all", "label": "All", "count": None},
+            {"key": "to-book", "label": "Still to book", "count": shown["to_book"]},
+            {"key": "booked", "label": "Booked", "count": shown["booked"]}]
+    for tab in tabs:
+        tab["query"] = to_book.query(tab["key"], picked)
+    types = to_book.type_filter(every, show, picked)
+    legs = to_book.only(typed, show)
     for leg in legs:
         leg.missing = booking_costs.missing_details(leg)
-    return render(request, "manage/legs.html", _context(trip, "transport", legs=legs, counts=counts, show=show))
+    return render(request, "manage/legs.html", _context(
+        trip, "transport", legs=legs, counts=counts, show=show, tabs=tabs, types=types if len(types) > 1 else [],
+        picked=picked, filtered=bool(picked) or show != "all", every_type=to_book.query(show)))
 
 
 @staff_required

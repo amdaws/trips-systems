@@ -1141,6 +1141,12 @@ body.n-mapped .leaflet-control-attribution { margin-inline-end: 0.5rem; }
 .n-booked__kinds > li { display: grid; grid-template-columns: 10rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; font-size: 0.86rem; }
 .n-booked__kind { display: inline-flex; align-items: center; gap: 0.5rem; }
 
+/* Transport's filters: Still to book or Booked, then the kinds of transport (each in its own colour, with a count). */
+.n-board-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; }
+.n-type-filter a { gap: 0.4rem; }
+.n-type-filter .n-mono { color: var(--ink-4); font-size: 0.74rem; }
+.n-type-filter a[aria-current] .n-mono { color: var(--ink-2); }
+.n-type-filter a.is-none:not([aria-current]) { opacity: 0.5; }
 .n-board { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .n-board__date { position: sticky; z-index: 5; inset-block-start: calc(var(--top) + var(--bar)); margin-block-start: 1rem; padding: 0.55rem 0; background: linear-gradient(180deg, var(--room) 70%, transparent); color: var(--ink-3); font-size: 0.78rem; letter-spacing: 0.08em; }
 .n-board__date:first-child { margin-block-start: 0; }

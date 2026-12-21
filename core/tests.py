@@ -68,7 +68,7 @@ class PageTests(TestCase):
 
     def test_csp_reports_are_logged(self):
         report = {"csp-report": {"violated-directive": "script-src", "blocked-uri": "https://evil.example/x.js",
-                                 "document-uri": "https://app.127.technology/apps/planner/"}}
+                                 "document-uri": "https://cosmox.com.au/apps/planner/"}}
         with self.assertLogs("core.views", "WARNING") as logs:
             response = self.client.post("/csp-report/", json.dumps(report), content_type="application/csp-report")
         self.assertEqual(response.status_code, 204)

@@ -104,7 +104,7 @@ included) and posts it to `inbound/email/` (no token in the address) on the Hub'
 - `Authorization: Bearer <INBOUND_EMAIL_TOKEN>`, kept in n8n as a credential ("Trip Planner inbox"), not in the workflow;
 - `X-Inbound-Owner`: the Hub email address of the person whose mailbox it is; it goes into their Bookings inbox,
   matched to one of their trips, with its real sender (booking.com) kept;
-- `Host: app.127.technology` (the planner accepts only its own site name).
+- `Host: cosmox.com.au` (the planner accepts only its own site name; it was app.127.technology until 21 Dec 2026).
 
 The answer is JSON: `ok`, `duplicate` (that inbox already has this email: re-runs add nothing), `empty`, or `ignored`
 (nobody here signs in with that address). A wrong or missing token is a 404. Nothing is added to a trip until its owner
